@@ -1,11 +1,23 @@
 import { env } from '../config/env';
 
+function buildQueryString(params) {
+  if (!params || typeof params !== 'object') return '';
+  const searchParams = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      searchParams.set(key, String(value));
+    }
+  });
+  const query = searchParams.toString();
+  return query ? `?${query}` : '';
+}
+
 /**
  * Minimal fetch-based API client aligned with the backend JSON responses.
  * Zero extra dependencies (native fetch).
  */
 export async function apiRequest(endpoint, options = {}) {
-  const { method = 'GET', body, token, headers = {}, ...rest } = options;
+  const { method = 'GET', body, params, token, headers = {}, ...rest } = options;
 
   const isFormData = body instanceof FormData;
   const requestHeaders = {
@@ -14,7 +26,8 @@ export async function apiRequest(endpoint, options = {}) {
     ...headers,
   };
 
-  const url = `${env.apiBaseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+  const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = `${env.apiBaseUrl}${path}${buildQueryString(params)}`;
 
   const response = await fetch(url, {
     method,

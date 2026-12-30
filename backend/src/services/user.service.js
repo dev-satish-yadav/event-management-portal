@@ -12,7 +12,9 @@ class UserService {
       data.password = await bcrypt.hash(data.password, 10);
     }
     const user = await User.create(data);
-    return user;
+    const userData = user.toJSON();
+    delete userData.password;
+    return userData;
   }
 
   async _verifyCredentials(email, password) {
@@ -96,8 +98,9 @@ class UserService {
     const totalRecord = await User.count({ where: filters });
     const pagination = sortFilterPagination(page, limit, totalRecord, sortData, sort, sort_type);
     
-    const { rows } = await User.findAndCountAll({
+    const rows = await User.findAll({
       where: filters,
+      attributes: { exclude: ['password'] },
       order: pagination.sort,
       offset: pagination.start_from,
       limit: pagination.per_page

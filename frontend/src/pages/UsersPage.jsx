@@ -3,9 +3,8 @@ import { useAuth } from '../context';
 import { userService } from '../services';
 import { formatDateTime } from '../utils';
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
   CloseIcon,
+  PaginationBar,
   SearchIcon,
 } from '../components/common';
 
@@ -254,33 +253,18 @@ function UsersPage({ onUnauthorized }) {
         )}
       </section>
 
-      <div className="pagination-bar pagination-footer">
-        <span className="pagination-bar__info">
-          Page {pagination.page} of {pagination.total_pages} · {pagination.total_count} user(s)
-        </span>
-        <div className="pagination-bar__actions">
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            disabled={!pagination.prev_enable || isLoading}
-            onClick={() =>
-              setFilters((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }))
-            }
-          >
-            <ChevronLeftIcon size={15} />
-            <span>Previous</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            disabled={!pagination.next_enable || isLoading}
-            onClick={() => setFilters((prev) => ({ ...prev, page: prev.page + 1 }))}
-          >
-            <span>Next</span>
-            <ChevronRightIcon size={15} />
-          </button>
-        </div>
-      </div>
+      <PaginationBar
+        className="pagination-footer"
+        page={pagination.page}
+        totalPages={pagination.total_pages}
+        totalCount={pagination.total_count}
+        itemLabel="user(s)"
+        prevEnable={pagination.prev_enable}
+        nextEnable={pagination.next_enable}
+        isLoading={isLoading}
+        onPrev={() => setFilters((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+        onNext={() => setFilters((prev) => ({ ...prev, page: prev.page + 1 }))}
+      />
     </div>
   );
 }

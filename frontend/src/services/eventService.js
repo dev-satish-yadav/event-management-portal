@@ -1,19 +1,8 @@
 import { apiClient } from '../api/client';
 
-function buildQueryString(params = {}) {
-  const searchParams = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== '') {
-      searchParams.set(key, String(value));
-    }
-  });
-  const query = searchParams.toString();
-  return query ? `?${query}` : '';
-}
-
 export const eventService = {
   list(params, token) {
-    return apiClient.get(`/event/list${buildQueryString(params)}`, { token });
+    return apiClient.get('/event/list', { params, token });
   },
 
   getById(id, token) {
@@ -33,7 +22,7 @@ export const eventService = {
   },
 
   listForUser(params, token) {
-    return apiClient.get(`/event/user/list${buildQueryString(params)}`, { token });
+    return apiClient.get('/event/user/list', { params, token });
   },
 
   getForUserById(id, token) {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AuthLayout } from '../layouts';
 import { useAuth } from '../context';
+import { formatApiError } from '../utils';
 import {
   AlertCircleIcon,
   Modal,
@@ -8,14 +9,6 @@ import {
   ShieldIcon,
   UserIcon,
 } from '../components/common';
-
-function formatApiError(err, fallback) {
-  const fieldErrors = err?.data?.errors;
-  if (Array.isArray(fieldErrors) && fieldErrors.length > 0) {
-    return fieldErrors.map((item) => item.msg).join(' • ');
-  }
-  return err?.message || fallback;
-}
 
 function UserLoginPage({
   initialMode = 'login',

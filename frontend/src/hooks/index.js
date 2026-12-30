@@ -1,2 +1,1 @@
-// Export reusable custom hooks here.
-export {};
+export { useToast } from './useToast';

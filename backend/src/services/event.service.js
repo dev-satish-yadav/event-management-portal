@@ -21,17 +21,7 @@ const creatorInclude = [
 
 const parseBoolean = (value) => value === true || value === 'true';
 
-const parsePhotosInput = (value) => {
-  if (value === undefined) return undefined;
-  if (Array.isArray(value)) return value;
-  if (typeof value === 'string') {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed : [];
-  }
-  return [];
-};
-
-const readPhotosArray = (value) => {
+const parsePhotosArray = (value) => {
   if (Array.isArray(value)) return value;
   if (typeof value === 'string') {
     try {
@@ -40,6 +30,16 @@ const readPhotosArray = (value) => {
     } catch {
       return [];
     }
+  }
+  return [];
+};
+
+const parsePhotosInput = (value) => {
+  if (value === undefined) return undefined;
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
   }
   return [];
 };
@@ -65,7 +65,7 @@ const normalizePhotoFilenames = (photos = []) =>
 const formatEventPhotos = (event, baseUrl) => {
   if (!event) return event;
   const plain = typeof event.toJSON === 'function' ? event.toJSON() : { ...event };
-  const photos = readPhotosArray(plain.photos);
+  const photos = parsePhotosArray(plain.photos);
   const normalizedBase = (baseUrl || '').replace(/\/+$/, '');
 
   plain.photos = photos
@@ -118,7 +118,7 @@ class EventService {
     const totalRecord = await Event.count({ where: filters });
     const pagination = sortFilterPagination(page, limit, totalRecord, sortData, sort, sort_type);
 
-    const { rows } = await Event.findAndCountAll({
+    const rows = await Event.findAll({
       where: filters,
       include: creatorInclude,
       order: pagination.sort,
@@ -231,7 +231,7 @@ class EventService {
     if (isActive !== undefined) updateData.isActive = parseBoolean(isActive);
 
     if (photos !== undefined || uploadedFilenames.length > 0) {
-      const existingFilenames = normalizePhotoFilenames(readPhotosArray(existingEvent.photos));
+      const existingFilenames = normalizePhotoFilenames(parsePhotosArray(existingEvent.photos));
       const baseFilenames =
         photos !== undefined
           ? normalizePhotoFilenames(parsePhotosInput(photos))
@@ -257,7 +257,7 @@ class EventService {
 
     const deleted = await Event.destroy({ where: { id } });
     if (deleted) {
-      normalizePhotoFilenames(readPhotosArray(existingEvent.photos)).forEach(
+      normalizePhotoFilenames(parsePhotosArray(existingEvent.photos)).forEach(
         removeUploadedEventPhoto
       );
     }

@@ -2,21 +2,21 @@ import { useEffect, useState } from 'react';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
-  ClockIcon,
-  CloseIcon,
   ExternalLinkIcon,
   ImageIcon,
-  Modal,
 } from '../common';
-import { formatDateTime } from '../../utils';
 
-function UserEventDetailModal({ isOpen, event, onClose }) {
+function EventGallery({
+  title,
+  photos = [],
+  emptyText = 'No photos available for this event',
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const photos = Array.isArray(event?.photos) ? event.photos : [];
-  const photosCount = photos.length;
+  const safePhotos = Array.isArray(photos) ? photos : [];
+  const photosCount = safePhotos.length;
 
   useEffect(() => {
-    if (!isOpen || photosCount <= 1) return undefined;
+    if (photosCount <= 1) return undefined;
 
     const handleKeyDown = (e) => {
       if (e.key === 'ArrowLeft') {
@@ -28,51 +28,14 @@ function UserEventDetailModal({ isOpen, event, onClose }) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, photosCount]);
-
-  if (!event) return null;
+  }, [photosCount]);
 
   const safeIndex = activeIndex < photosCount ? activeIndex : 0;
-  const activePhoto = photos[safeIndex];
-
-  const handlePrev = () => {
-    setActiveIndex((prev) => (prev === 0 ? photosCount - 1 : prev - 1));
-  };
-
-  const handleNext = () => {
-    setActiveIndex((prev) => (prev === photosCount - 1 ? 0 : prev + 1));
-  };
+  const activePhoto = safePhotos[safeIndex];
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={event.title}
-      ariaLabel={event.title}
-      size="lg"
-      hideHeader
-      className="edm-modal"
-      footer={
-        <div className="edm-footer">
-          <span className="edm-footer__hint">
-            {photosCount > 1 ? 'Use ← / → arrow keys to browse photos' : 'Event details'}
-          </span>
-          <button type="button" className="btn btn--secondary" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      }
-    >
-      <div className="edm-hero">
-        <button
-          type="button"
-          className="edm-close-btn"
-          onClick={onClose}
-          aria-label="Close modal"
-        >
-          <CloseIcon size={18} />
-        </button>
-
+    <>
+      <div className="edm-hero detail-page-hero">
         {photosCount > 0 ? (
           <>
             <img
@@ -83,7 +46,7 @@ function UserEventDetailModal({ isOpen, event, onClose }) {
             />
             <img
               src={activePhoto}
-              alt={`${event.title} photo ${safeIndex + 1}`}
+              alt={`${title} photo ${safeIndex + 1}`}
               className="edm-hero__image"
             />
             <div className="edm-hero__scrim" />
@@ -93,7 +56,9 @@ function UserEventDetailModal({ isOpen, event, onClose }) {
                 <button
                   type="button"
                   className="edm-nav edm-nav--prev"
-                  onClick={handlePrev}
+                  onClick={() =>
+                    setActiveIndex((prev) => (prev === 0 ? photosCount - 1 : prev - 1))
+                  }
                   aria-label="Previous photo"
                 >
                   <ChevronLeftIcon size={20} />
@@ -101,7 +66,9 @@ function UserEventDetailModal({ isOpen, event, onClose }) {
                 <button
                   type="button"
                   className="edm-nav edm-nav--next"
-                  onClick={handleNext}
+                  onClick={() =>
+                    setActiveIndex((prev) => (prev === photosCount - 1 ? 0 : prev + 1))
+                  }
                   aria-label="Next photo"
                 >
                   <ChevronRightIcon size={20} />
@@ -125,7 +92,6 @@ function UserEventDetailModal({ isOpen, event, onClose }) {
                 target="_blank"
                 rel="noreferrer"
                 className="edm-pill edm-pill--link"
-                title="Open full size"
               >
                 <ExternalLinkIcon size={13} />
                 <span>Open full size</span>
@@ -137,7 +103,7 @@ function UserEventDetailModal({ isOpen, event, onClose }) {
             <span className="edm-hero__empty-icon">
               <ImageIcon size={28} />
             </span>
-            <span>No photos available for this event</span>
+            <span>{emptyText}</span>
           </div>
         )}
       </div>
@@ -145,7 +111,7 @@ function UserEventDetailModal({ isOpen, event, onClose }) {
       {photosCount > 1 ? (
         <div className="edm-thumbs-wrap">
           <div className="edm-thumbs">
-            {photos.map((src, index) => (
+            {safePhotos.map((src, index) => (
               <button
                 key={`${src}-${index}`}
                 type="button"
@@ -159,48 +125,8 @@ function UserEventDetailModal({ isOpen, event, onClose }) {
           </div>
         </div>
       ) : null}
-
-      <div className="edm-content">
-        <div className="edm-title-row">
-          <span className="edm-category-badge">{event.category}</span>
-          <h2 className="edm-title">{event.title}</h2>
-        </div>
-
-        <div className="edm-meta-grid">
-          <div className="edm-meta-card">
-            <span className="edm-meta-card__icon">
-              <ClockIcon size={16} />
-            </span>
-            <div>
-              <span className="edm-meta-card__label">Published</span>
-              <span className="edm-meta-card__value">{formatDateTime(event.publishAt)}</span>
-            </div>
-          </div>
-
-          <div className="edm-meta-card">
-            <span className="edm-meta-card__icon">
-              <ImageIcon size={16} />
-            </span>
-            <div>
-              <span className="edm-meta-card__label">Gallery</span>
-              <span className="edm-meta-card__value">
-                {photosCount} {photosCount === 1 ? 'Photo' : 'Photos'}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="edm-divider" />
-
-        <div className="edm-about">
-          <h3 className="edm-section-label">About this event</h3>
-          <p className="edm-description">
-            {event.description || 'No description provided for this event.'}
-          </p>
-        </div>
-      </div>
-    </Modal>
+    </>
   );
 }
 
-export default UserEventDetailModal;
+export default EventGallery;

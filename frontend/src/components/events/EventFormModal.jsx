@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, CloseIcon, UploadIcon } from '../common';
 import { EVENT_CATEGORIES } from '../../constants';
-import { toDateTimeLocalValue, toIsoString } from '../../utils';
+import { formatApiError, toDateTimeLocalValue, toIsoString } from '../../utils';
 
 const MAX_PHOTOS = 10;
 const ACCEPTED_TYPES = 'image/jpeg,image/png,image/webp,image/gif';
-
-function formatApiError(err) {
-  const fieldErrors = err?.data?.errors;
-  if (Array.isArray(fieldErrors) && fieldErrors.length > 0) {
-    return fieldErrors.map((item) => item.msg).join(' • ');
-  }
-  return err?.message || 'Something went wrong while saving the event.';
-}
 
 function getInitialFormState(isEdit, event) {
   if (isEdit && event) {

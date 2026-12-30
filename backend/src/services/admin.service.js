@@ -32,7 +32,7 @@ class AdminService {
     const totalRecord = await Admin.count({ where: filters });
     const pagination = sortFilterPagination(page, limit, totalRecord, sortData, sort, sort_type);
     
-    const { rows } = await Admin.findAndCountAll({
+    const rows = await Admin.findAll({
       where: filters,
       order: pagination.sort,
       offset: pagination.start_from,

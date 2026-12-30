@@ -1,4 +1,3 @@
-export { default as HomePage } from './HomePage';
 export { default as UserLoginPage } from './UserLoginPage';
 export { default as UserEventsPage } from './UserEventsPage';
 export { default as UserEventDetailPage } from './UserEventDetailPage';

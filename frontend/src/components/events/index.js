@@ -1,4 +1,3 @@
 export { default as EventFormModal } from './EventFormModal';
-export { default as EventDetailModal } from './EventDetailModal';
+export { default as EventGallery } from './EventGallery';
 export { default as DeleteConfirmModal } from './DeleteConfirmModal';
-export { default as UserEventDetailModal } from './UserEventDetailModal';

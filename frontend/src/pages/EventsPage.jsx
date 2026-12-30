@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context';
+import { useToast } from '../hooks';
 import { EVENT_CATEGORIES } from '../constants';
 import { eventService } from '../services';
 import { formatDateTime } from '../utils';
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
   EditIcon,
   EyeIcon,
   ImageIcon,
+  PaginationBar,
   PlusIcon,
   TrashIcon,
 } from '../components/common';
@@ -41,7 +41,7 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
+  const { toast, showToast } = useToast();
 
   const [formModal, setFormModal] = useState({ isOpen: false, mode: 'create', event: null });
   const [deleteState, setDeleteState] = useState({
@@ -49,16 +49,6 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
     isDeleting: false,
     error: '',
   });
-
-  const showToast = useCallback((message) => {
-    setToast(message);
-  }, []);
-
-  useEffect(() => {
-    if (!toast) return undefined;
-    const timer = window.setTimeout(() => setToast(''), 3200);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const fetchEvents = useCallback(async () => {
     setIsLoading(true);
@@ -352,31 +342,18 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
         )}
       </section>
 
-      <div className="pagination-bar pagination-footer">
-        <span className="pagination-bar__info">
-          Page {pagination.page} of {pagination.total_pages} · {pagination.total_count} item(s)
-        </span>
-        <div className="pagination-bar__actions">
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            disabled={!pagination.prev_enable || isLoading}
-            onClick={() => setFilters((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
-          >
-            <ChevronLeftIcon size={15} />
-            <span>Previous</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            disabled={!pagination.next_enable || isLoading}
-            onClick={() => setFilters((prev) => ({ ...prev, page: prev.page + 1 }))}
-          >
-            <span>Next</span>
-            <ChevronRightIcon size={15} />
-          </button>
-        </div>
-      </div>
+      <PaginationBar
+        className="pagination-footer"
+        page={pagination.page}
+        totalPages={pagination.total_pages}
+        totalCount={pagination.total_count}
+        itemLabel="item(s)"
+        prevEnable={pagination.prev_enable}
+        nextEnable={pagination.next_enable}
+        isLoading={isLoading}
+        onPrev={() => setFilters((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+        onNext={() => setFilters((prev) => ({ ...prev, page: prev.page + 1 }))}
+      />
 
       {formModal.isOpen ? (
         <EventFormModal
