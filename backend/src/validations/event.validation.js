@@ -1,5 +1,4 @@
 const { body } = require('express-validator');
-const { EVENT_CATEGORIES } = require('../constants/event.constants');
 
 const validatePhotosField = (value) => {
     let parsed = value;
@@ -28,6 +27,15 @@ const validateNotPastDate = (value) => {
     return true;
 };
 
+const requireCategoryOrId = (_, { req }) => {
+    const hasId = req.body.categoryId !== undefined && req.body.categoryId !== null && req.body.categoryId !== '';
+    const hasName = typeof req.body.category === 'string' && req.body.category.trim() !== '';
+    if (!hasId && !hasName) {
+        throw new Error('Category is required');
+    }
+    return true;
+};
+
 const createEventValidation = [
     body('title')
         .notEmpty().withMessage('Title is required')
@@ -36,9 +44,14 @@ const createEventValidation = [
     body('description')
         .optional()
         .isString().withMessage('Description must be a string'),
+    body('categoryId')
+        .optional({ nullable: true })
+        .isInt({ min: 1 }).withMessage('categoryId must be a valid category ID'),
     body('category')
-        .notEmpty().withMessage('Category is required')
-        .isIn(EVENT_CATEGORIES).withMessage(`Category must be one of: ${EVENT_CATEGORIES.join(', ')}`),
+        .custom(requireCategoryOrId)
+        .optional()
+        .isString().withMessage('Category must be a string')
+        .trim(),
     body('photos')
         .optional()
         .custom(validatePhotosField),
@@ -60,10 +73,14 @@ const updateEventValidation = [
     body('description')
         .optional()
         .isString().withMessage('Description must be a string'),
+    body('categoryId')
+        .optional({ nullable: true })
+        .isInt({ min: 1 }).withMessage('categoryId must be a valid category ID'),
     body('category')
         .optional()
         .notEmpty().withMessage('Category cannot be empty')
-        .isIn(EVENT_CATEGORIES).withMessage(`Category must be one of: ${EVENT_CATEGORIES.join(', ')}`),
+        .isString().withMessage('Category must be a string')
+        .trim(),
     body('photos')
         .optional()
         .custom(validatePhotosField),

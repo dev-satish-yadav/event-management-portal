@@ -4,6 +4,7 @@ import {
   CalendarIcon,
   CloseIcon,
   DashboardIcon,
+  FolderTreeIcon,
   LogoutIcon,
   MenuIcon,
   UsersIcon,
@@ -12,6 +13,7 @@ import {
 const NAV_ITEMS = [
   { route: ROUTES.ADMIN_DASHBOARD, label: 'Dashboard', icon: DashboardIcon },
   { route: ROUTES.ADMIN_EVENTS, label: 'Events', icon: CalendarIcon },
+  { route: ROUTES.ADMIN_CATEGORIES, label: 'Categories', icon: FolderTreeIcon },
   { route: ROUTES.ADMIN_USERS, label: 'Users', icon: UsersIcon },
 ];
 

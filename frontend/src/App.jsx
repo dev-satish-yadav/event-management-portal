@@ -6,6 +6,7 @@ import {
   AdminDashboardPage,
   AdminEventDetailPage,
   AdminLoginPage,
+  CategoriesPage,
   EventsPage,
   UserEventDetailPage,
   UserEventsPage,
@@ -93,6 +94,7 @@ function AppRouter() {
     route === ROUTES.ADMIN_DASHBOARD ||
     route === ROUTES.ADMIN_EVENTS ||
     route === '/admin/events/:id' ||
+    route === ROUTES.ADMIN_CATEGORIES ||
     route === ROUTES.ADMIN_USERS;
 
   if (route === ROUTES.ADMIN_LOGIN) {
@@ -140,9 +142,11 @@ function AppRouter() {
         ? 'Events'
         : route === '/admin/events/:id'
           ? 'Event Details'
-          : route === ROUTES.ADMIN_USERS
-            ? 'Users'
-            : 'Dashboard';
+          : route === ROUTES.ADMIN_CATEGORIES
+            ? 'Categories'
+            : route === ROUTES.ADMIN_USERS
+              ? 'Users'
+              : 'Dashboard';
 
     return (
       <DashboardLayout
@@ -163,6 +167,8 @@ function AppRouter() {
             onViewEvent={(id) => navigate(`/admin/events/${id}`)}
             onUnauthorized={handleAdminUnauthorized}
           />
+        ) : route === ROUTES.ADMIN_CATEGORIES ? (
+          <CategoriesPage onUnauthorized={handleAdminUnauthorized} />
         ) : route === ROUTES.ADMIN_USERS ? (
           <UsersPage onUnauthorized={handleAdminUnauthorized} />
         ) : (

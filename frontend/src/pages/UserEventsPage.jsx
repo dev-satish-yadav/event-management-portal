@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { APP_NAME, EVENT_CATEGORIES } from '../constants';
+import { APP_NAME } from '../constants';
 import { useAuth } from '../context';
-import { eventService } from '../services';
+import { categoryService, eventService } from '../services';
 import { formatDateTime } from '../utils';
 import {
   ArrowRightIcon,
@@ -29,14 +29,28 @@ function UserEventsPage({ onViewEvent, onLogout, onUnauthorized }) {
     next_enable: false,
   });
 
+  const [categoryOptions, setCategoryOptions] = useState([]);
   const [filters, setFilters] = useState({
-    category: '',
+    categoryId: '',
     search: '',
     sort: 'publishAt',
     sort_type: 'desc',
     page: 1,
     limit: 9,
   });
+
+  useEffect(() => {
+    let ignore = false;
+    categoryService
+      .getUserTree(userToken)
+      .then((res) => {
+        if (!ignore) setCategoryOptions(Array.isArray(res.flat) ? res.flat : []);
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, [userToken]);
   const [searchInput, setSearchInput] = useState('');
 
   const [isLoading, setIsLoading] = useState(true);
@@ -93,14 +107,14 @@ function UserEventsPage({ onViewEvent, onLogout, onUnauthorized }) {
     }
   };
 
-  const handleSelectCategory = (category) => {
-    setFilters((prev) => ({ ...prev, category, page: 1 }));
+  const handleSelectCategory = (categoryId) => {
+    setFilters((prev) => ({ ...prev, categoryId, page: 1 }));
   };
 
   const handleResetFilters = () => {
     setSearchInput('');
     setFilters({
-      category: '',
+      categoryId: '',
       search: '',
       sort: 'publishAt',
       sort_type: 'desc',
@@ -109,10 +123,15 @@ function UserEventsPage({ onViewEvent, onLogout, onUnauthorized }) {
     });
   };
 
-  const hasActiveFilters = Boolean(filters.category || filters.search);
+  const hasActiveFilters = Boolean(filters.categoryId || filters.search);
   const firstName = (user?.name || 'Guest').trim().split(/\s+/)[0];
   const userInitial = (user?.name || 'U').trim().charAt(0).toUpperCase();
-  const sectionLabel = filters.category || (filters.search ? `Results for "${filters.search}"` : 'All Events');
+  const activeCategoryObj = categoryOptions.find(
+    (item) => String(item.id) === String(filters.categoryId)
+  );
+  const sectionLabel =
+    activeCategoryObj?.path ||
+    (filters.search ? `Results for "${filters.search}"` : 'All Events');
 
   return (
     <div className="user-portal-shell">
@@ -181,27 +200,30 @@ function UserEventsPage({ onViewEvent, onLogout, onUnauthorized }) {
             <button
               type="button"
               role="tab"
-              aria-selected={filters.category === ''}
-              className={`pill-btn ${filters.category === '' ? 'pill-btn--active' : ''}`}
+              aria-selected={filters.categoryId === ''}
+              className={`pill-btn ${filters.categoryId === '' ? 'pill-btn--active' : ''}`}
               onClick={() => handleSelectCategory('')}
             >
               All
             </button>
-            {EVENT_CATEGORIES.map((category) => {
-              const isActive = filters.category === category;
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  className={`pill-btn ${isActive ? 'pill-btn--active' : ''}`}
-                  onClick={() => handleSelectCategory(category)}
-                >
-                  {category}
-                </button>
-              );
-            })}
+            {categoryOptions
+              .filter((item) => item.depth === 0)
+              .map((cat) => {
+                const value = String(cat.id);
+                const isActive = filters.categoryId === value;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className={`pill-btn ${isActive ? 'pill-btn--active' : ''}`}
+                    onClick={() => handleSelectCategory(value)}
+                  >
+                    {cat.name}
+                  </button>
+                );
+              })}
           </div>
 
           <div className="portal-filter-bar__right">

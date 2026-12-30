@@ -2,7 +2,7 @@ const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 const User = require('./user.model');
 const Admin = require('./admin.model');
-const { EVENT_CATEGORIES } = require('../constants/event.constants');
+const Category = require('./category.model');
 
 const Event = sequelize.define('Event', {
   title: {
@@ -14,8 +14,16 @@ const Event = sequelize.define('Event', {
     allowNull: true
   },
   category: {
-    type: DataTypes.ENUM(...EVENT_CATEGORIES),
+    type: DataTypes.STRING,
     allowNull: false
+  },
+  categoryId: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: {
+      model: Category,
+      key: 'id'
+    }
   },
   photos: {
     type: DataTypes.JSON,
@@ -69,5 +77,8 @@ Event.belongsTo(User, { foreignKey: 'userId', as: 'creator' });
 
 Admin.hasMany(Event, { foreignKey: 'adminId' });
 Event.belongsTo(Admin, { foreignKey: 'adminId', as: 'adminCreator' });
+
+Category.hasMany(Event, { foreignKey: 'categoryId' });
+Event.belongsTo(Category, { foreignKey: 'categoryId', as: 'categoryInfo' });
 
 module.exports = Event;

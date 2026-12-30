@@ -3,6 +3,7 @@ const { Op } = require('sequelize');
 const Event = require('../models/event.model');
 const User = require('../models/user.model');
 const Admin = require('../models/admin.model');
+const Category = require('../models/category.model');
 const { sortFilterPagination } = require('../utils/pagination');
 const { removeUploadedEventPhoto } = require('../middlewares/upload.middleware');
 
@@ -16,6 +17,11 @@ const creatorInclude = [
     model: Admin,
     as: 'adminCreator',
     attributes: ['id', 'name', 'email', 'role']
+  },
+  {
+    model: Category,
+    as: 'categoryInfo',
+    attributes: ['id', 'name', 'parentId']
   }
 ];
 
@@ -76,15 +82,76 @@ const formatEventPhotos = (event, baseUrl) => {
   return plain;
 };
 
+const resolveCategoryFilterIds = async (categoryId) => {
+  const targetId = Number(categoryId);
+  if (!Number.isInteger(targetId) || targetId < 1) return [];
+
+  const allCategories = await Category.findAll({
+    attributes: ['id', 'parentId'],
+    raw: true
+  });
+
+  const childrenMap = new Map();
+  allCategories.forEach((cat) => {
+    const key = cat.parentId ?? null;
+    if (!childrenMap.has(key)) childrenMap.set(key, []);
+    childrenMap.get(key).push(cat.id);
+  });
+
+  const result = [targetId];
+  const stack = [...(childrenMap.get(targetId) || [])];
+  const visited = new Set([targetId]);
+
+  while (stack.length > 0) {
+    const currentId = stack.pop();
+    if (visited.has(currentId)) continue;
+    visited.add(currentId);
+    result.push(currentId);
+    stack.push(...(childrenMap.get(currentId) || []));
+  }
+
+  return result;
+};
+
+const resolveCategoryPayload = async ({ categoryId, category }) => {
+  if (categoryId !== undefined && categoryId !== null && categoryId !== '') {
+    const found = await Category.findByPk(Number(categoryId));
+    if (!found) {
+      throw new Error('Selected category does not exist');
+    }
+    return { categoryId: found.id, category: found.name };
+  }
+
+  if (typeof category === 'string' && category.trim() !== '') {
+    const trimmed = category.trim();
+    const matched = await Category.findOne({ where: { name: trimmed } });
+    return {
+      categoryId: matched ? matched.id : null,
+      category: matched ? matched.name : trimmed
+    };
+  }
+
+  return null;
+};
+
 class EventService {
   async create(data, uploadedFiles = [], baseUrl = '') {
     const uploadedFilenames = uploadedFiles.map((file) => file.filename);
     const bodyPhotos = normalizePhotoFilenames(parsePhotosInput(data.photos) || []);
+    const resolvedCategory = await resolveCategoryPayload({
+      categoryId: data.categoryId,
+      category: data.category
+    });
+
+    if (!resolvedCategory) {
+      throw new Error('Category is required');
+    }
 
     const payload = {
       title: data.title,
       description: data.description,
-      category: data.category,
+      category: resolvedCategory.category,
+      categoryId: resolvedCategory.categoryId,
       photos: [...bodyPhotos, ...uploadedFilenames],
       publishAt: data.publishAt,
       userId: data.userId ?? null,
@@ -100,7 +167,7 @@ class EventService {
   }
 
   async findAll(query = {}, baseUrl = '') {
-    const { page, limit, sort, sort_type, category, isActive, userId, adminId, deleted } = query;
+    const { page, limit, sort, sort_type, category, categoryId, isActive, userId, adminId, deleted } = query;
     const sortData = {
       id: 'id',
       title: 'title',
@@ -112,7 +179,12 @@ class EventService {
 
     const showTrash = deleted === true || deleted === 'true' || deleted === 'only';
     const filters = {};
-    if (category !== undefined && category !== '') filters.category = category;
+    if (categoryId !== undefined && categoryId !== '') {
+      const ids = await resolveCategoryFilterIds(categoryId);
+      if (ids.length > 0) filters.categoryId = { [Op.in]: ids };
+    } else if (category !== undefined && category !== '') {
+      filters.category = category;
+    }
     if (userId !== undefined && userId !== '') filters.userId = userId;
     if (adminId !== undefined && adminId !== '') filters.adminId = adminId;
     if (isActive !== undefined && isActive !== '') filters.isActive = parseBoolean(isActive);
@@ -159,7 +231,7 @@ class EventService {
   }
 
   async findAllForUser(query = {}, baseUrl = '') {
-    const { page, limit, sort, sort_type, category, search } = query;
+    const { page, limit, sort, sort_type, category, categoryId, search } = query;
     const sortData = {
       id: 'id',
       title: 'title',
@@ -173,7 +245,10 @@ class EventService {
       publishAt: { [Op.lte]: new Date() }
     };
 
-    if (category !== undefined && category !== '') {
+    if (categoryId !== undefined && categoryId !== '') {
+      const ids = await resolveCategoryFilterIds(categoryId);
+      if (ids.length > 0) filters.categoryId = { [Op.in]: ids };
+    } else if (category !== undefined && category !== '') {
       filters.category = category;
     }
 
@@ -197,7 +272,17 @@ class EventService {
 
     const rows = await Event.findAll({
       where: filters,
-      attributes: ['id', 'title', 'description', 'category', 'photos', 'publishAt', 'createdAt', 'updatedAt'],
+      attributes: [
+        'id',
+        'title',
+        'description',
+        'category',
+        'categoryId',
+        'photos',
+        'publishAt',
+        'createdAt',
+        'updatedAt'
+      ],
       order: pagination.sort,
       offset: pagination.start_from,
       limit: pagination.per_page
@@ -221,7 +306,17 @@ class EventService {
         isActive: true,
         publishAt: { [Op.lte]: new Date() }
       },
-      attributes: ['id', 'title', 'description', 'category', 'photos', 'publishAt', 'createdAt', 'updatedAt']
+      attributes: [
+        'id',
+        'title',
+        'description',
+        'category',
+        'categoryId',
+        'photos',
+        'publishAt',
+        'createdAt',
+        'updatedAt'
+      ]
     });
     return formatEventPhotos(event, baseUrl);
   }
@@ -235,12 +330,18 @@ class EventService {
       return null;
     }
 
-    const { title, description, category, publishAt, photos, isActive } = data;
+    const { title, description, category, categoryId, publishAt, photos, isActive } = data;
     const updateData = {};
 
     if (title !== undefined) updateData.title = title;
     if (description !== undefined) updateData.description = description;
-    if (category !== undefined) updateData.category = category;
+    if (categoryId !== undefined || category !== undefined) {
+      const resolvedCategory = await resolveCategoryPayload({ categoryId, category });
+      if (resolvedCategory) {
+        updateData.categoryId = resolvedCategory.categoryId;
+        updateData.category = resolvedCategory.category;
+      }
+    }
     if (publishAt !== undefined) updateData.publishAt = publishAt;
     if (isActive !== undefined) updateData.isActive = parseBoolean(isActive);
 

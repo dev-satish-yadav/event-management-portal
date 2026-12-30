@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context';
 import { useToast } from '../hooks';
-import { EVENT_CATEGORIES } from '../constants';
-import { eventService } from '../services';
+import { categoryService, eventService } from '../services';
 import { formatDateTime } from '../utils';
 import {
   EditIcon,
@@ -34,14 +33,28 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
   const [viewMode, setViewMode] = useState('active'); // 'active' | 'trash'
   const isTrashView = viewMode === 'trash';
 
+  const [categoryOptions, setCategoryOptions] = useState([]);
   const [filters, setFilters] = useState({
-    category: '',
+    categoryId: '',
     isActive: '',
     sort: 'publishAt',
     sort_type: 'desc',
     page: 1,
     limit: 10,
   });
+
+  useEffect(() => {
+    let ignore = false;
+    categoryService
+      .getTree(adminToken)
+      .then((res) => {
+        if (!ignore) setCategoryOptions(Array.isArray(res.flat) ? res.flat : []);
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, [adminToken]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -95,7 +108,7 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
 
   const handleResetFilters = () => {
     setFilters({
-      category: '',
+      categoryId: '',
       isActive: '',
       sort: 'publishAt',
       sort_type: 'desc',
@@ -182,7 +195,7 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
     }
   };
 
-  const hasActiveFilters = Boolean(filters.category || filters.isActive);
+  const hasActiveFilters = Boolean(filters.categoryId || filters.isActive);
 
   return (
     <div className="page-stack">
@@ -236,15 +249,15 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
             <select
               className="form-select form-select--sm"
               aria-label="Filter by category"
-              value={filters.category}
+              value={filters.categoryId}
               onChange={(e) =>
-                setFilters((prev) => ({ ...prev, category: e.target.value, page: 1 }))
+                setFilters((prev) => ({ ...prev, categoryId: e.target.value, page: 1 }))
               }
             >
               <option value="">All Categories</option>
-              {EVENT_CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                  {category}
+              {categoryOptions.map((item) => (
+                <option key={item.id} value={String(item.id)}>
+                  {`${'— '.repeat(item.depth)}${item.name}`}
                 </option>
               ))}
             </select>

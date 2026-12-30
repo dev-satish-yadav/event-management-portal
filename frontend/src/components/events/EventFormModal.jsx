@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, CloseIcon, UploadIcon } from '../common';
-import { EVENT_CATEGORIES } from '../../constants';
+import { useAuth } from '../../context';
+import { categoryService } from '../../services';
 import { formatApiError, toDateTimeLocalValue, toIsoString } from '../../utils';
 
 const MAX_PHOTOS = 10;
@@ -10,6 +11,7 @@ function getInitialFormState(isEdit, event) {
   if (isEdit && event) {
     return {
       title: event.title || '',
+      categoryId: event.categoryId ? String(event.categoryId) : '',
       category: event.category || '',
       description: event.description || '',
       publishAt: toDateTimeLocalValue(event.publishAt),
@@ -18,6 +20,7 @@ function getInitialFormState(isEdit, event) {
   }
   return {
     title: '',
+    categoryId: '',
     category: '',
     description: '',
     publishAt: toDateTimeLocalValue(new Date().toISOString()),
@@ -26,14 +29,46 @@ function getInitialFormState(isEdit, event) {
 }
 
 function EventFormModal({ isOpen, mode, event, onClose, onSubmit }) {
+  const { adminToken } = useAuth();
   const isEdit = mode === 'edit';
   const fileInputRef = useRef(null);
 
+  const [categoryOptions, setCategoryOptions] = useState([]);
   const [initialPublishAt] = useState(() =>
     isEdit && event ? toDateTimeLocalValue(event.publishAt) : ''
   );
   const [minPublishAt] = useState(() => toDateTimeLocalValue(new Date().toISOString()));
   const [form, setForm] = useState(() => getInitialFormState(isEdit, event));
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let ignore = false;
+
+    categoryService
+      .getTree(adminToken)
+      .then((res) => {
+        if (ignore) return;
+        const flat = Array.isArray(res.flat) ? res.flat : [];
+        setCategoryOptions(flat);
+        if (isEdit && event && !event.categoryId && event.category) {
+          const matched = flat.find(
+            (item) => item.name.toLowerCase() === event.category.toLowerCase()
+          );
+          if (matched) {
+            setForm((prev) =>
+              prev.categoryId ? prev : { ...prev, categoryId: String(matched.id) }
+            );
+          }
+        }
+      })
+      .catch(() => {
+        // Keep empty list; form validation will inform admin if needed
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [isOpen, adminToken, isEdit, event]);
   const [existingPhotos, setExistingPhotos] = useState(() =>
     isEdit && Array.isArray(event?.photos) ? event.photos : []
   );
@@ -102,7 +137,7 @@ function EventFormModal({ isOpen, mode, event, onClose, onSubmit }) {
       setError('Title is required.');
       return;
     }
-    if (!form.category.trim()) {
+    if (!form.categoryId) {
       setError('Category is required.');
       return;
     }
@@ -123,9 +158,13 @@ function EventFormModal({ isOpen, mode, event, onClose, onSubmit }) {
       return;
     }
 
+    const selectedCat = categoryOptions.find((item) => String(item.id) === String(form.categoryId));
     const formData = new FormData();
     formData.append('title', form.title.trim());
-    formData.append('category', form.category.trim());
+    formData.append('categoryId', String(form.categoryId));
+    if (selectedCat) {
+      formData.append('category', selectedCat.name);
+    }
     formData.append('description', form.description.trim());
     if (publishChanged) {
       formData.append('publishAt', isoPublishAt);
@@ -209,16 +248,16 @@ function EventFormModal({ isOpen, mode, event, onClose, onSubmit }) {
             <select
               id="event-category"
               className="form-select"
-              value={form.category}
-              onChange={handleFieldChange('category')}
+              value={form.categoryId}
+              onChange={handleFieldChange('categoryId')}
               required
             >
               <option value="" disabled>
-                Select category
+                {categoryOptions.length === 0 ? 'Loading categories...' : 'Select category'}
               </option>
-              {EVENT_CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                  {category}
+              {categoryOptions.map((item) => (
+                <option key={item.id} value={String(item.id)}>
+                  {`${'— '.repeat(item.depth)}${item.name}`}
                 </option>
               ))}
             </select>

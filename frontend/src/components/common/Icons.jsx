@@ -209,6 +209,43 @@ export function RotateCcwIcon(props) {
   );
 }
 
+export function FolderIcon(props) {
+  return (
+    <IconBase {...props}>
+      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+    </IconBase>
+  );
+}
+
+export function FolderPlusIcon(props) {
+  return (
+    <IconBase {...props}>
+      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+      <line x1="12" y1="11" x2="12" y2="17" />
+      <line x1="9" y1="14" x2="15" y2="14" />
+    </IconBase>
+  );
+}
+
+export function FolderTreeIcon(props) {
+  return (
+    <IconBase {...props}>
+      <path d="M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1z" />
+      <path d="M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1z" />
+      <path d="M3 5v14a2 2 0 0 0 2 2h3" />
+      <path d="M3 12h5" />
+    </IconBase>
+  );
+}
+
+export function ChevronDownIcon(props) {
+  return (
+    <IconBase {...props}>
+      <polyline points="6 9 12 15 18 9" />
+    </IconBase>
+  );
+}
+
 export function SearchIcon(props) {
   return (
     <IconBase {...props}>

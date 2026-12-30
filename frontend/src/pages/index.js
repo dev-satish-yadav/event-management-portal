@@ -5,4 +5,5 @@ export { default as AdminLoginPage } from './AdminLoginPage';
 export { default as AdminDashboardPage } from './AdminDashboardPage';
 export { default as EventsPage } from './EventsPage';
 export { default as AdminEventDetailPage } from './AdminEventDetailPage';
+export { default as CategoriesPage } from './CategoriesPage';
 export { default as UsersPage } from './UsersPage';
