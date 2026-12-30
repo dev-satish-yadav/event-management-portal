@@ -452,6 +452,99 @@
   background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
 }
 
+.portal-add-btn {
+  border-radius: 999px;
+  padding: 0.46rem 0.92rem;
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+}
+
+.portal-filter-bar__left {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.feed-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.22rem;
+  border-radius: 999px;
+  background-color: #e2e8f0;
+  flex-shrink: 0;
+}
+
+.feed-tabs__btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.34rem 0.8rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.feed-tabs__btn--active {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-sm);
+}
+
+.event-card__top-badges {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.event-card__category-pill {
+  padding: 0.24rem 0.65rem;
+  border-radius: 999px;
+  background-color: rgba(15, 23, 42, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  font-size: 0.71rem;
+  font-weight: 600;
+}
+
+.event-card__waiting-pill {
+  padding: 0.24rem 0.6rem;
+  border-radius: 999px;
+  background-color: rgba(217, 119, 6, 0.92);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.event-card__delete-btn {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background-color: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.event-card__delete-btn:hover {
+  background-color: var(--color-danger);
+}
+
 .event-card__category {
   position: absolute;
   top: 0.75rem;
@@ -713,6 +806,21 @@
     align-items: stretch;
     gap: 0.75rem;
     padding-bottom: 0.85rem;
+  }
+
+  .portal-filter-bar__left {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+
+  .feed-tabs {
+    align-self: flex-start;
+  }
+
+  .portal-add-btn {
+    padding: 0.42rem 0.72rem;
+    font-size: 0.78rem;
   }
 
   .category-pills {

@@ -30,8 +30,9 @@ function getInitialFormState(isEdit, event) {
   };
 }
 
-function EventFormModal({ isOpen, mode, event, onClose, onSubmit }) {
-  const { adminToken } = useAuth();
+function EventFormModal({ isOpen, mode, variant = 'admin', event, onClose, onSubmit }) {
+  const { adminToken, userToken } = useAuth();
+  const isUserVariant = variant === 'user';
   const isEdit = mode === 'edit';
   const fileInputRef = useRef(null);
 
@@ -46,8 +47,11 @@ function EventFormModal({ isOpen, mode, event, onClose, onSubmit }) {
     if (!isOpen) return undefined;
     let ignore = false;
 
-    categoryService
-      .getTree(adminToken)
+    const loadPromise = isUserVariant
+      ? categoryService.getUserTree(userToken)
+      : categoryService.getTree(adminToken);
+
+    loadPromise
       .then((res) => {
         if (ignore) return;
         const flat = Array.isArray(res.flat) ? res.flat : [];
@@ -64,13 +68,13 @@ function EventFormModal({ isOpen, mode, event, onClose, onSubmit }) {
         }
       })
       .catch(() => {
-        // Keep empty list; form validation will inform admin if needed
+        // Keep empty list; form validation will inform user if needed
       });
 
     return () => {
       ignore = true;
     };
-  }, [isOpen, adminToken, isEdit, event]);
+  }, [isOpen, isUserVariant, adminToken, userToken, isEdit, event]);
   const [existingPhotos, setExistingPhotos] = useState(() =>
     isEdit && Array.isArray(event?.photos) ? event.photos : []
   );
@@ -298,16 +302,18 @@ function EventFormModal({ isOpen, mode, event, onClose, onSubmit }) {
             />
           </div>
 
-          <div className="form-group form-group--checkbox">
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={form.isActive}
-                onChange={handleFieldChange('isActive')}
-              />
-              <span>Active (visible status)</span>
-            </label>
-          </div>
+          {!isUserVariant ? (
+            <div className="form-group form-group--checkbox">
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={form.isActive}
+                  onChange={handleFieldChange('isActive')}
+                />
+                <span>Active (visible status)</span>
+              </label>
+            </div>
+          ) : null}
         </div>
 
         <div className="form-group">

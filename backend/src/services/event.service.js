@@ -138,6 +138,15 @@ const resolveCategoryPayload = async ({ categoryId, category }) => {
   return null;
 };
 
+const formatEventForUser = (event, baseUrl, currentUserId = null) => {
+  const plain = formatEventPhotos(event, baseUrl);
+  if (!plain) return plain;
+  const isOwner = Boolean(currentUserId && plain.userId && Number(plain.userId) === Number(currentUserId));
+  delete plain.userId;
+  plain.isOwner = isOwner;
+  return plain;
+};
+
 class EventService {
   async create(data, uploadedFiles = [], baseUrl = '') {
     const uploadedFilenames = uploadedFiles.map((file) => file.filename);
@@ -251,8 +260,8 @@ class EventService {
     return formatEventPhotos(event, baseUrl);
   }
 
-  async findAllForUser(query = {}, baseUrl = '') {
-    const { page, limit, sort, sort_type, category, categoryId, search } = query;
+  async findAllForUser(query = {}, baseUrl = '', currentUserId = null) {
+    const { page, limit, sort, sort_type, category, categoryId, search, mine } = query;
     const sortData = {
       id: 'id',
       title: 'title',
@@ -261,10 +270,10 @@ class EventService {
       createdAt: 'createdAt'
     };
 
-    const filters = {
-      isActive: true,
-      publishAt: { [Op.lte]: new Date() }
-    };
+    const isMine = mine === true || mine === 'true';
+    const filters = isMine && currentUserId
+      ? { userId: Number(currentUserId), isActive: true }
+      : { isActive: true, publishAt: { [Op.lte]: new Date() } };
 
     if (categoryId !== undefined && categoryId !== '') {
       const ids = await resolveCategoryFilterIds(categoryId);
@@ -299,6 +308,7 @@ class EventService {
         'description',
         'category',
         'categoryId',
+        'userId',
         'photos',
         'publishAt',
         'createdAt',
@@ -310,7 +320,7 @@ class EventService {
     });
 
     return {
-      data: rows.map((row) => formatEventPhotos(row, baseUrl)),
+      data: rows.map((row) => formatEventForUser(row, baseUrl, currentUserId)),
       total_count: totalRecord,
       prev_enable: pagination.prev_enable,
       next_enable: pagination.next_enable,
@@ -320,26 +330,50 @@ class EventService {
     };
   }
 
-  async findOneForUser(id, baseUrl = '') {
+  async findOneForUser(id, baseUrl = '', currentUserId = null) {
+    const where = currentUserId
+      ? {
+          id,
+          isActive: true,
+          [Op.or]: [
+            { publishAt: { [Op.lte]: new Date() } },
+            { userId: Number(currentUserId) }
+          ]
+        }
+      : {
+          id,
+          isActive: true,
+          publishAt: { [Op.lte]: new Date() }
+        };
+
     const event = await Event.findOne({
-      where: {
-        id,
-        isActive: true,
-        publishAt: { [Op.lte]: new Date() }
-      },
+      where,
       attributes: [
         'id',
         'title',
         'description',
         'category',
         'categoryId',
+        'userId',
         'photos',
         'publishAt',
         'createdAt',
         'updatedAt'
       ]
     });
-    return formatEventPhotos(event, baseUrl);
+    return formatEventForUser(event, baseUrl, currentUserId);
+  }
+
+  async removeForUser(id, currentUserId) {
+    const existingEvent = await Event.findByPk(id);
+    if (!existingEvent) {
+      return { status: 'not_found' };
+    }
+    if (!existingEvent.userId || Number(existingEvent.userId) !== Number(currentUserId)) {
+      return { status: 'forbidden' };
+    }
+    await Event.destroy({ where: { id } });
+    return { status: 'deleted' };
   }
 
   async update(id, data, uploadedFiles = [], baseUrl = '') {

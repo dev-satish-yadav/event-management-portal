@@ -10,6 +10,8 @@ import {
   Header,
   ImageIcon,
   LogoutIcon,
+  Modal,
+  TrashIcon,
 } from '../components/common';
 import { EventGallery } from '../components/events';
 
@@ -18,6 +20,11 @@ function UserEventDetailPage({ eventId, onBack, onLogout, onUnauthorized }) {
   const [event, setEvent] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [deleteState, setDeleteState] = useState({
+    isOpen: false,
+    isDeleting: false,
+    error: '',
+  });
 
   useEffect(() => {
     let ignore = false;
@@ -51,6 +58,32 @@ function UserEventDetailPage({ eventId, onBack, onLogout, onUnauthorized }) {
     };
   }, [eventId, userToken, onUnauthorized]);
 
+  const handleConfirmDelete = async () => {
+    setDeleteState((prev) => ({ ...prev, isDeleting: true, error: '' }));
+    try {
+      await eventService.removeForUser(event.id, userToken);
+      setDeleteState({ isOpen: false, isDeleting: false, error: '' });
+      onBack();
+    } catch (err) {
+      if (err.status === 401) {
+        setDeleteState({ isOpen: false, isDeleting: false, error: '' });
+        onUnauthorized();
+        return;
+      }
+      setDeleteState((prev) => ({
+        ...prev,
+        isDeleting: false,
+        error: err.message || 'Failed to delete event.',
+      }));
+    }
+  };
+
+  const isPublished =
+    typeof event?.isPublished === 'boolean'
+      ? event.isPublished
+      : event?.publishAt
+        ? new Date(event.publishAt).getTime() <= Date.now()
+        : true;
   const photosCount = Array.isArray(event?.photos) ? event.photos.length : 0;
   const userInitial = (user?.name || 'U').trim().charAt(0).toUpperCase();
 
@@ -78,6 +111,16 @@ function UserEventDetailPage({ eventId, onBack, onLogout, onUnauthorized }) {
             <ArrowLeftIcon size={15} />
             <span>Back to Events</span>
           </button>
+          {event?.isOwner ? (
+            <button
+              type="button"
+              className="btn btn--danger btn--sm"
+              onClick={() => setDeleteState({ isOpen: true, isDeleting: false, error: '' })}
+            >
+              <TrashIcon size={15} />
+              <span>Delete</span>
+            </button>
+          ) : null}
         </div>
 
         {isLoading ? (
@@ -103,7 +146,12 @@ function UserEventDetailPage({ eventId, onBack, onLogout, onUnauthorized }) {
 
               <div className="detail-page-body">
                 <div className="edm-title-row">
-                  <span className="edm-category-badge">{event.category}</span>
+                  <div className="edm-badges">
+                    <span className="edm-category-badge">{event.category}</span>
+                    {!isPublished ? (
+                      <span className="badge badge--warning">Waiting to Publish</span>
+                    ) : null}
+                  </div>
                   <h1 className="detail-page-title">{event.title}</h1>
                 </div>
 
@@ -185,6 +233,46 @@ function UserEventDetailPage({ eventId, onBack, onLogout, onUnauthorized }) {
           <span>Published events &amp; photo galleries</span>
         </div>
       </footer>
+
+      <Modal
+        isOpen={deleteState.isOpen}
+        onClose={
+          deleteState.isDeleting
+            ? () => {}
+            : () => setDeleteState({ isOpen: false, isDeleting: false, error: '' })
+        }
+        title="Delete Event"
+        size="sm"
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => setDeleteState({ isOpen: false, isDeleting: false, error: '' })}
+              disabled={deleteState.isDeleting}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn--danger"
+              onClick={handleConfirmDelete}
+              disabled={deleteState.isDeleting}
+            >
+              {deleteState.isDeleting ? 'Deleting...' : 'Delete'}
+            </button>
+          </>
+        }
+      >
+        {deleteState.error ? (
+          <div className="alert alert--error" role="alert">
+            {deleteState.error}
+          </div>
+        ) : null}
+        <p className="confirm-text">
+          Are you sure you want to delete <strong>{event?.title}</strong>?
+        </p>
+      </Modal>
     </div>
   );
 }

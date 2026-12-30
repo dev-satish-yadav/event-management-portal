@@ -32,4 +32,12 @@ export const eventService = {
   getForUserById(id, token) {
     return apiClient.get(`/event/user/get/${id}`, { token });
   },
+
+  createForUser(formData, token) {
+    return apiClient.post('/event/user/create', formData, { token });
+  },
+
+  removeForUser(id, token) {
+    return apiClient.delete(`/event/user/delete/${id}`, { token });
+  },
 };
