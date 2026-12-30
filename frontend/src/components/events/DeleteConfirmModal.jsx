@@ -1,13 +1,28 @@
+import { useState } from 'react';
 import { Modal } from '../common';
 
 function DeleteConfirmModal({ isOpen, event, isDeleting, error, onClose, onConfirm }) {
+  const isAlreadyDeleted = Boolean(event?.deletedAt);
+  const [deleteType, setDeleteType] = useState(isAlreadyDeleted ? 'permanent' : 'temporary');
+
   if (!event) return null;
+
+  const activeType = isAlreadyDeleted ? 'permanent' : deleteType;
+  const isPermanent = activeType === 'permanent';
+
+  const confirmLabel = isDeleting
+    ? isPermanent
+      ? 'Deleting...'
+      : 'Moving to Trash...'
+    : isPermanent
+      ? 'Delete Permanently'
+      : 'Move to Trash';
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={isDeleting ? () => {} : onClose}
-      title="Delete Event"
+      title={isAlreadyDeleted ? 'Delete Event Permanently' : 'Delete Event'}
       size="sm"
       footer={
         <>
@@ -21,11 +36,11 @@ function DeleteConfirmModal({ isOpen, event, isDeleting, error, onClose, onConfi
           </button>
           <button
             type="button"
-            className="btn btn--danger"
-            onClick={onConfirm}
+            className={`btn ${isPermanent ? 'btn--danger' : 'btn--warning'}`}
+            onClick={() => onConfirm(activeType)}
             disabled={isDeleting}
           >
-            {isDeleting ? 'Deleting...' : 'Delete'}
+            {confirmLabel}
           </button>
         </>
       }
@@ -35,10 +50,65 @@ function DeleteConfirmModal({ isOpen, event, isDeleting, error, onClose, onConfi
           {error}
         </div>
       ) : null}
+
       <p className="confirm-text">
-        Are you sure you want to delete <strong>{event.title}</strong>? This action
-        will permanently remove the event and any uploaded photos.
+        {isAlreadyDeleted ? (
+          <>
+            Permanently delete <strong>{event.title}</strong>? This removes the event
+            and all uploaded photos and <strong>cannot be undone</strong>.
+          </>
+        ) : (
+          <>
+            Choose how you want to delete <strong>{event.title}</strong>:
+          </>
+        )}
       </p>
+
+      {!isAlreadyDeleted ? (
+        <div className="delete-options" role="radiogroup" aria-label="Delete option">
+          <label
+            className={`delete-option ${
+              activeType === 'temporary' ? 'delete-option--active' : ''
+            }`}
+          >
+            <input
+              type="radio"
+              name="delete-type"
+              value="temporary"
+              checked={activeType === 'temporary'}
+              onChange={() => setDeleteType('temporary')}
+              disabled={isDeleting}
+            />
+            <div>
+              <div className="delete-option__title">Temporary delete (Move to Trash)</div>
+              <div className="delete-option__desc">
+                Hides this event from users and keeps uploaded photos safe. You can restore it anytime.
+              </div>
+            </div>
+          </label>
+
+          <label
+            className={`delete-option delete-option--danger ${
+              activeType === 'permanent' ? 'delete-option--active' : ''
+            }`}
+          >
+            <input
+              type="radio"
+              name="delete-type"
+              value="permanent"
+              checked={activeType === 'permanent'}
+              onChange={() => setDeleteType('permanent')}
+              disabled={isDeleting}
+            />
+            <div>
+              <div className="delete-option__title">Permanent delete</div>
+              <div className="delete-option__desc">
+                Permanently removes this event and deletes all uploaded photos. This cannot be undone.
+              </div>
+            </div>
+          </label>
+        </div>
+      ) : null}
     </Modal>
   );
 }

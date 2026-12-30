@@ -100,26 +100,39 @@ class EventService {
   }
 
   async findAll(query = {}, baseUrl = '') {
-    const { page, limit, sort, sort_type, category, isActive, userId, adminId } = query;
+    const { page, limit, sort, sort_type, category, isActive, userId, adminId, deleted } = query;
     const sortData = {
       id: 'id',
       title: 'title',
       category: 'category',
       publishAt: 'publishAt',
-      createdAt: 'createdAt'
+      createdAt: 'createdAt',
+      deletedAt: 'deletedAt'
     };
 
+    const showTrash = deleted === true || deleted === 'true' || deleted === 'only';
     const filters = {};
     if (category !== undefined && category !== '') filters.category = category;
     if (userId !== undefined && userId !== '') filters.userId = userId;
     if (adminId !== undefined && adminId !== '') filters.adminId = adminId;
     if (isActive !== undefined && isActive !== '') filters.isActive = parseBoolean(isActive);
+    if (showTrash) {
+      filters.deletedAt = { [Op.ne]: null };
+    }
 
-    const totalRecord = await Event.count({ where: filters });
-    const pagination = sortFilterPagination(page, limit, totalRecord, sortData, sort, sort_type);
+    const totalRecord = await Event.count({ where: filters, paranoid: !showTrash });
+    const pagination = sortFilterPagination(
+      page,
+      limit,
+      totalRecord,
+      sortData,
+      showTrash && !sort ? 'deletedAt' : sort,
+      sort_type || (showTrash && !sort ? 'desc' : undefined)
+    );
 
     const rows = await Event.findAll({
       where: filters,
+      paranoid: !showTrash,
       include: creatorInclude,
       order: pagination.sort,
       offset: pagination.start_from,
@@ -139,6 +152,7 @@ class EventService {
 
   async findOne(id, baseUrl = '') {
     const event = await Event.findByPk(id, {
+      paranoid: false,
       include: creatorInclude
     });
     return formatEventPhotos(event, baseUrl);
@@ -249,20 +263,42 @@ class EventService {
     return this.findOne(id, baseUrl);
   }
 
-  async remove(id) {
-    const existingEvent = await Event.findByPk(id);
+  async remove(id, type = 'temporary') {
+    const normalizedType = type === 'permanent' ? 'permanent' : 'temporary';
+    const existingEvent = await Event.findByPk(id, { paranoid: false });
     if (!existingEvent) {
-      return 0;
+      return { deleted: 0, permanent: normalizedType === 'permanent' };
+    }
+
+    if (normalizedType === 'permanent') {
+      const deleted = await Event.destroy({ where: { id }, force: true });
+      if (deleted) {
+        normalizePhotoFilenames(parsePhotosArray(existingEvent.photos)).forEach(
+          removeUploadedEventPhoto
+        );
+      }
+      return { deleted, permanent: true };
+    }
+
+    if (existingEvent.deletedAt) {
+      throw new Error('Event is already temporarily deleted');
     }
 
     const deleted = await Event.destroy({ where: { id } });
-    if (deleted) {
-      normalizePhotoFilenames(parsePhotosArray(existingEvent.photos)).forEach(
-        removeUploadedEventPhoto
-      );
+    return { deleted, permanent: false };
+  }
+
+  async restore(id, baseUrl = '') {
+    const existingEvent = await Event.findByPk(id, { paranoid: false });
+    if (!existingEvent) {
+      return null;
     }
 
-    return deleted;
+    if (existingEvent.deletedAt) {
+      await existingEvent.restore();
+    }
+
+    return this.findOne(id, baseUrl);
   }
 }
 

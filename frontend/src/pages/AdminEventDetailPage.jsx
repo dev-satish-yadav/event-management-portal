@@ -9,6 +9,7 @@ import {
   ClockIcon,
   EditIcon,
   ImageIcon,
+  RotateCcwIcon,
   TrashIcon,
   UserIcon,
 } from '../components/common';
@@ -28,6 +29,7 @@ function AdminEventDetailPage({ eventId, onBack, onUnauthorized }) {
   const [reloadKey, setReloadKey] = useState(0);
 
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
   const [deleteState, setDeleteState] = useState({
     isOpen: false,
     isDeleting: false,
@@ -82,10 +84,28 @@ function AdminEventDetailPage({ eventId, onBack, onUnauthorized }) {
     }
   };
 
-  const handleConfirmDelete = async () => {
+  const handleRestore = async () => {
+    setIsRestoring(true);
+    try {
+      await eventService.restore(event.id, adminToken);
+      showToast('Event restored successfully.');
+      setReloadKey((prev) => prev + 1);
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setError(err.message || 'Failed to restore event.');
+    } finally {
+      setIsRestoring(false);
+    }
+  };
+
+  const handleConfirmDelete = async (deleteType) => {
     setDeleteState((prev) => ({ ...prev, isDeleting: true, error: '' }));
     try {
-      await eventService.remove(event.id, adminToken);
+      await eventService.remove(event.id, adminToken, deleteType);
+      setDeleteState({ isOpen: false, isDeleting: false, error: '' });
       onBack();
     } catch (err) {
       if (err.status === 401) {
@@ -101,6 +121,7 @@ function AdminEventDetailPage({ eventId, onBack, onUnauthorized }) {
     }
   };
 
+  const isDeleted = Boolean(event?.deletedAt);
   const photosCount = Array.isArray(event?.photos) ? event.photos.length : 0;
   const creatorName = event?.adminCreator?.name || event?.creator?.name || '—';
 
@@ -120,25 +141,55 @@ function AdminEventDetailPage({ eventId, onBack, onUnauthorized }) {
 
         {event ? (
           <div className="detail-page-topbar__actions">
-            <button
-              type="button"
-              className="btn btn--secondary btn--sm"
-              onClick={() => setIsEditOpen(true)}
-            >
-              <EditIcon size={15} />
-              <span>Edit Event</span>
-            </button>
+            {isDeleted ? (
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={handleRestore}
+                disabled={isRestoring}
+              >
+                <RotateCcwIcon size={15} />
+                <span>{isRestoring ? 'Restoring...' : 'Restore'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={() => setIsEditOpen(true)}
+              >
+                <EditIcon size={15} />
+                <span>Edit Event</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn btn--danger btn--sm"
               onClick={() => setDeleteState({ isOpen: true, isDeleting: false, error: '' })}
             >
               <TrashIcon size={15} />
-              <span>Delete</span>
+              <span>{isDeleted ? 'Delete Permanently' : 'Delete'}</span>
             </button>
           </div>
         ) : null}
       </div>
+
+      {isDeleted ? (
+        <div className="trash-banner" role="status">
+          <span>
+            This event is in <strong>Trash</strong> (temporarily deleted on{' '}
+            {formatDateTime(event.deletedAt)}). Users cannot see it.
+          </span>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            onClick={handleRestore}
+            disabled={isRestoring}
+          >
+            <RotateCcwIcon size={14} />
+            <span>{isRestoring ? 'Restoring...' : 'Restore Event'}</span>
+          </button>
+        </div>
+      ) : null}
 
       {isLoading ? (
         <div className="detail-page-state">Loading event details...</div>
@@ -165,9 +216,13 @@ function AdminEventDetailPage({ eventId, onBack, onUnauthorized }) {
               <div className="edm-title-row">
                 <div className="edm-badges">
                   <span className="edm-category-badge">{event.category}</span>
-                  <span className={`badge ${event.isActive ? 'badge--success' : 'badge--muted'}`}>
-                    {event.isActive ? 'Active' : 'Inactive'}
-                  </span>
+                  {isDeleted ? (
+                    <span className="badge badge--danger">Deleted</span>
+                  ) : (
+                    <span className={`badge ${event.isActive ? 'badge--success' : 'badge--muted'}`}>
+                      {event.isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  )}
                 </div>
                 <h2 className="detail-page-title">{event.title}</h2>
               </div>
@@ -237,7 +292,7 @@ function AdminEventDetailPage({ eventId, onBack, onUnauthorized }) {
         </div>
       )}
 
-      {isEditOpen && event ? (
+      {isEditOpen && event && !isDeleted ? (
         <EventFormModal
           key={`edit-${event.id}-${reloadKey}`}
           isOpen
@@ -248,14 +303,17 @@ function AdminEventDetailPage({ eventId, onBack, onUnauthorized }) {
         />
       ) : null}
 
-      <DeleteConfirmModal
-        isOpen={deleteState.isOpen}
-        event={event}
-        isDeleting={deleteState.isDeleting}
-        error={deleteState.error}
-        onClose={() => setDeleteState({ isOpen: false, isDeleting: false, error: '' })}
-        onConfirm={handleConfirmDelete}
-      />
+      {deleteState.isOpen && event ? (
+        <DeleteConfirmModal
+          key={`delete-${event.id}-${event.deletedAt || 'active'}`}
+          isOpen
+          event={event}
+          isDeleting={deleteState.isDeleting}
+          error={deleteState.error}
+          onClose={() => setDeleteState({ isOpen: false, isDeleting: false, error: '' })}
+          onConfirm={handleConfirmDelete}
+        />
+      ) : null}
     </div>
   );
 }

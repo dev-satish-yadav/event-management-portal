@@ -17,8 +17,12 @@ export const eventService = {
     return apiClient.patch(`/event/update/${id}`, formData, { token });
   },
 
-  remove(id, token) {
-    return apiClient.delete(`/event/delete/${id}`, { token });
+  remove(id, token, type = 'temporary') {
+    return apiClient.delete(`/event/delete/${id}`, { params: { type }, token });
+  },
+
+  restore(id, token) {
+    return apiClient.patch(`/event/restore/${id}`, undefined, { token });
   },
 
   listForUser(params, token) {

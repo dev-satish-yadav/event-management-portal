@@ -84,9 +84,42 @@ class EventController {
 
   async remove(req, res) {
     try {
-      const deleted = await eventService.remove(req.params.id);
-      if (!deleted) return res.status(404).json({ success: false, message: 'Event not found' });
-      res.status(200).json({ success: true, message: 'Event deleted successfully' });
+      const deleteType = req.query.type || req.body?.type || 'temporary';
+      if (deleteType !== 'temporary' && deleteType !== 'permanent') {
+        return res.status(400).json({
+          success: false,
+          message: 'Delete type must be either temporary or permanent'
+        });
+      }
+
+      const result = await eventService.remove(req.params.id, deleteType);
+      if (!result.deleted) {
+        return res.status(404).json({ success: false, message: 'Event not found' });
+      }
+
+      res.status(200).json({
+        success: true,
+        permanent: result.permanent,
+        message: result.permanent
+          ? 'Event permanently deleted successfully'
+          : 'Event moved to trash successfully'
+      });
+    } catch (error) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
+  async restore(req, res) {
+    try {
+      const event = await eventService.restore(req.params.id, getBaseUrl(req));
+      if (!event) {
+        return res.status(404).json({ success: false, message: 'Event not found' });
+      }
+      res.status(200).json({
+        success: true,
+        message: 'Event restored successfully',
+        data: event
+      });
     } catch (error) {
       res.status(400).json({ success: false, message: error.message });
     }

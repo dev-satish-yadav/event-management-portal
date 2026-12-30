@@ -60,7 +60,8 @@ const Event = sequelize.define('Event', {
     }
   }
 }, {
-  timestamps: true
+  timestamps: true,
+  paranoid: true
 });
 
 User.hasMany(Event, { foreignKey: 'userId' });

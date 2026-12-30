@@ -17,6 +17,7 @@ router.post('/create', verifyAdminToken, handleEventPhotosUpload, createEventVal
 router.get('/list', verifyAdminToken, paginationValidation, validate, eventController.findAll);
 router.get('/get/:id', verifyAdminToken, eventController.findOne);
 router.patch('/update/:id', verifyAdminToken, handleEventPhotosUpload, updateEventValidation, validate, eventController.update);
+router.patch('/restore/:id', verifyAdminToken, eventController.restore);
 router.delete('/delete/:id', verifyAdminToken, eventController.remove);
 
 module.exports = router;

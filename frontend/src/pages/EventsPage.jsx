@@ -10,6 +10,7 @@ import {
   ImageIcon,
   PaginationBar,
   PlusIcon,
+  RotateCcwIcon,
   TrashIcon,
 } from '../components/common';
 import {
@@ -30,6 +31,9 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
     next_enable: false,
   });
 
+  const [viewMode, setViewMode] = useState('active'); // 'active' | 'trash'
+  const isTrashView = viewMode === 'trash';
+
   const [filters, setFilters] = useState({
     category: '',
     isActive: '',
@@ -49,12 +53,16 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
     isDeleting: false,
     error: '',
   });
+  const [restoringId, setRestoringId] = useState(null);
 
   const fetchEvents = useCallback(async () => {
     setIsLoading(true);
     setError('');
     try {
-      const response = await eventService.list(filters, adminToken);
+      const requestParams = isTrashView
+        ? { ...filters, deleted: 'only', sort: 'deletedAt', sort_type: 'desc' }
+        : filters;
+      const response = await eventService.list(requestParams, adminToken);
       setEvents(Array.isArray(response.data) ? response.data : []);
       setPagination({
         page: response.page || 1,
@@ -73,11 +81,17 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
     } finally {
       setIsLoading(false);
     }
-  }, [filters, adminToken, onUnauthorized]);
+  }, [filters, isTrashView, adminToken, onUnauthorized]);
 
   useEffect(() => {
     fetchEvents();
   }, [fetchEvents]);
+
+  const handleSwitchView = (nextMode) => {
+    if (nextMode === viewMode) return;
+    setViewMode(nextMode);
+    setFilters((prev) => ({ ...prev, page: 1 }));
+  };
 
   const handleResetFilters = () => {
     setFilters({
@@ -123,13 +137,18 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
     }
   };
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDelete = async (deleteType) => {
     if (!deleteState.event) return;
     setDeleteState((prev) => ({ ...prev, isDeleting: true, error: '' }));
     try {
-      await eventService.remove(deleteState.event.id, adminToken);
+      const response = await eventService.remove(deleteState.event.id, adminToken, deleteType);
       setDeleteState({ event: null, isDeleting: false, error: '' });
-      showToast('Event deleted successfully.');
+      showToast(
+        response?.message ||
+          (deleteType === 'permanent'
+            ? 'Event permanently deleted.'
+            : 'Event moved to trash.')
+      );
       await fetchEvents();
     } catch (err) {
       if (err.status === 401) {
@@ -142,6 +161,24 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
         isDeleting: false,
         error: err.message || 'Failed to delete event.',
       }));
+    }
+  };
+
+  const handleRestore = async (event) => {
+    setRestoringId(event.id);
+    setError('');
+    try {
+      await eventService.restore(event.id, adminToken);
+      showToast(`"${event.title}" restored successfully.`);
+      await fetchEvents();
+    } catch (err) {
+      if (err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setError(err.message || 'Failed to restore event.');
+    } finally {
+      setRestoringId(null);
     }
   };
 
@@ -159,12 +196,37 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
         <div>
           <h2 className="page-heading">Events</h2>
           <p className="page-subheading">
-            Create, edit, publish, and manage event photos ({pagination.total_count} total).
+            {isTrashView
+              ? `Temporarily deleted events (${pagination.total_count} in trash).`
+              : `Create, edit, publish, and manage event photos (${pagination.total_count} total).`}
           </p>
         </div>
-        <button type="button" className="btn btn--primary" onClick={handleOpenCreate}>
-          <PlusIcon size={16} />
-          <span>Add Event</span>
+        {!isTrashView ? (
+          <button type="button" className="btn btn--primary" onClick={handleOpenCreate}>
+            <PlusIcon size={16} />
+            <span>Add Event</span>
+          </button>
+        ) : null}
+      </div>
+
+      <div className="view-tabs" role="tablist" aria-label="Event list view">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!isTrashView}
+          className={`view-tabs__btn ${!isTrashView ? 'view-tabs__btn--active' : ''}`}
+          onClick={() => handleSwitchView('active')}
+        >
+          Events
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isTrashView}
+          className={`view-tabs__btn ${isTrashView ? 'view-tabs__btn--active' : ''}`}
+          onClick={() => handleSwitchView('trash')}
+        >
+          Trash
         </button>
       </div>
 
@@ -187,34 +249,38 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
               ))}
             </select>
 
-            <select
-              className="form-select form-select--sm"
-              aria-label="Filter by status"
-              value={filters.isActive}
-              onChange={(e) =>
-                setFilters((prev) => ({ ...prev, isActive: e.target.value, page: 1 }))
-              }
-            >
-              <option value="">All Status</option>
-              <option value="true">Active</option>
-              <option value="false">Inactive</option>
-            </select>
+            {!isTrashView ? (
+              <>
+                <select
+                  className="form-select form-select--sm"
+                  aria-label="Filter by status"
+                  value={filters.isActive}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, isActive: e.target.value, page: 1 }))
+                  }
+                >
+                  <option value="">All Status</option>
+                  <option value="true">Active</option>
+                  <option value="false">Inactive</option>
+                </select>
 
-            <select
-              className="form-select form-select--sm"
-              aria-label="Sort by"
-              value={`${filters.sort}:${filters.sort_type}`}
-              onChange={(e) => {
-                const [sort, sort_type] = e.target.value.split(':');
-                setFilters((prev) => ({ ...prev, sort, sort_type, page: 1 }));
-              }}
-            >
-              <option value="publishAt:desc">Publish Date (Newest)</option>
-              <option value="publishAt:asc">Publish Date (Oldest)</option>
-              <option value="createdAt:desc">Created (Newest)</option>
-              <option value="title:asc">Title (A–Z)</option>
-              <option value="category:asc">Category (A–Z)</option>
-            </select>
+                <select
+                  className="form-select form-select--sm"
+                  aria-label="Sort by"
+                  value={`${filters.sort}:${filters.sort_type}`}
+                  onChange={(e) => {
+                    const [sort, sort_type] = e.target.value.split(':');
+                    setFilters((prev) => ({ ...prev, sort, sort_type, page: 1 }));
+                  }}
+                >
+                  <option value="publishAt:desc">Publish Date (Newest)</option>
+                  <option value="publishAt:asc">Publish Date (Oldest)</option>
+                  <option value="createdAt:desc">Created (Newest)</option>
+                  <option value="title:asc">Title (A–Z)</option>
+                  <option value="category:asc">Category (A–Z)</option>
+                </select>
+              </>
+            ) : null}
 
             {hasActiveFilters ? (
               <button
@@ -235,24 +301,28 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
         ) : null}
 
         {isLoading ? (
-          <div className="table-state">Loading events...</div>
+          <div className="table-state">
+            {isTrashView ? 'Loading trash...' : 'Loading events...'}
+          </div>
         ) : events.length === 0 ? (
           <div className="table-state">
             <p>
-              {hasActiveFilters
-                ? 'No events match your current filters.'
-                : 'No events found yet. Click "Add Event" to create your first one.'}
+              {isTrashView
+                ? 'Trash is empty. Temporarily deleted events appear here.'
+                : hasActiveFilters
+                  ? 'No events match your current filters.'
+                  : 'No events found yet. Click "Add Event" to create your first one.'}
             </p>
             {hasActiveFilters ? (
               <button type="button" className="btn btn--secondary btn--sm" onClick={handleResetFilters}>
                 Clear filters
               </button>
-            ) : (
+            ) : !isTrashView ? (
               <button type="button" className="btn btn--primary btn--sm" onClick={handleOpenCreate}>
                 <PlusIcon size={15} />
                 <span>Add Event</span>
               </button>
-            )}
+            ) : null}
           </div>
         ) : (
           <div className="table-wrap">
@@ -262,7 +332,7 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
                   <th>Event</th>
                   <th>Category</th>
                   <th>Photos</th>
-                  <th>Publish Date &amp; Time</th>
+                  <th>{isTrashView ? 'Deleted At' : 'Publish Date & Time'}</th>
                   <th>Status</th>
                   <th className="text-right">Actions</th>
                 </tr>
@@ -294,11 +364,17 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
                         <span className="badge badge--neutral">{event.category}</span>
                       </td>
                       <td>{photos.length}</td>
-                      <td className="nowrap">{formatDateTime(event.publishAt)}</td>
+                      <td className="nowrap">
+                        {formatDateTime(isTrashView ? event.deletedAt : event.publishAt)}
+                      </td>
                       <td>
-                        <span className={`badge ${event.isActive ? 'badge--success' : 'badge--muted'}`}>
-                          {event.isActive ? 'Active' : 'Inactive'}
-                        </span>
+                        {isTrashView ? (
+                          <span className="badge badge--danger">Deleted</span>
+                        ) : (
+                          <span className={`badge ${event.isActive ? 'badge--success' : 'badge--muted'}`}>
+                            {event.isActive ? 'Active' : 'Inactive'}
+                          </span>
+                        )}
                       </td>
                       <td>
                         <div className="row-actions">
@@ -311,20 +387,39 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
                           >
                             <EyeIcon size={16} />
                           </button>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            title="Edit event"
-                            aria-label={`Edit ${event.title}`}
-                            onClick={() => handleOpenEdit(event)}
-                          >
-                            <EditIcon size={16} />
-                          </button>
+
+                          {isTrashView ? (
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              title="Restore event"
+                              aria-label={`Restore ${event.title}`}
+                              disabled={restoringId === event.id}
+                              onClick={() => handleRestore(event)}
+                            >
+                              <RotateCcwIcon size={16} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              title="Edit event"
+                              aria-label={`Edit ${event.title}`}
+                              onClick={() => handleOpenEdit(event)}
+                            >
+                              <EditIcon size={16} />
+                            </button>
+                          )}
+
                           <button
                             type="button"
                             className="icon-btn icon-btn--danger"
-                            title="Delete event"
-                            aria-label={`Delete ${event.title}`}
+                            title={isTrashView ? 'Delete permanently' : 'Delete event'}
+                            aria-label={
+                              isTrashView
+                                ? `Permanently delete ${event.title}`
+                                : `Delete ${event.title}`
+                            }
                             onClick={() =>
                               setDeleteState({ event, isDeleting: false, error: '' })
                             }
@@ -366,14 +461,17 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
         />
       ) : null}
 
-      <DeleteConfirmModal
-        isOpen={Boolean(deleteState.event)}
-        event={deleteState.event}
-        isDeleting={deleteState.isDeleting}
-        error={deleteState.error}
-        onClose={() => setDeleteState({ event: null, isDeleting: false, error: '' })}
-        onConfirm={handleConfirmDelete}
-      />
+      {deleteState.event ? (
+        <DeleteConfirmModal
+          key={`delete-${deleteState.event.id}-${deleteState.event.deletedAt || 'active'}`}
+          isOpen
+          event={deleteState.event}
+          isDeleting={deleteState.isDeleting}
+          error={deleteState.error}
+          onClose={() => setDeleteState({ event: null, isDeleting: false, error: '' })}
+          onConfirm={handleConfirmDelete}
+        />
+      ) : null}
     </div>
   );
 }
