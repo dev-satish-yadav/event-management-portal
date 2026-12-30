@@ -6,11 +6,13 @@ import {
   DashboardIcon,
   LogoutIcon,
   MenuIcon,
+  UsersIcon,
 } from '../components/common';
 
 const NAV_ITEMS = [
   { route: ROUTES.ADMIN_DASHBOARD, label: 'Dashboard', icon: DashboardIcon },
   { route: ROUTES.ADMIN_EVENTS, label: 'Events', icon: CalendarIcon },
+  { route: ROUTES.ADMIN_USERS, label: 'Users', icon: UsersIcon },
 ];
 
 function DashboardLayout({ currentRoute, onNavigate, admin, onLogout, pageTitle, children }) {
@@ -101,9 +103,6 @@ function DashboardLayout({ currentRoute, onNavigate, admin, onLogout, pageTitle,
               <MenuIcon size={20} />
             </button>
             <h1 className="dashboard-topbar__title">{pageTitle}</h1>
-          </div>
-          <div className="dashboard-topbar__right">
-            <span className="badge badge--neutral">{admin?.email || 'Admin Panel'}</span>
           </div>
         </header>
 

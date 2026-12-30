@@ -4,6 +4,7 @@ import './styles/global.css';
 import './styles/auth.css';
 import './styles/dashboard.css';
 import './styles/events.css';
+import './styles/userEvents.css';
 import App from './App';
 
 createRoot(document.getElementById('root')).render(

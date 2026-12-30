@@ -5,8 +5,14 @@ const { validate } = require('../middlewares/validation.middleware');
 const { createEventValidation, updateEventValidation } = require('../validations/event.validation');
 const { paginationValidation } = require('../validations/common.validation');
 const { verifyAdminToken } = require('../middlewares/admin.middleware');
+const { verifyUserToken } = require('../middlewares/user.middleware');
 const { handleEventPhotosUpload } = require('../middlewares/upload.middleware');
 
+// User-facing read-only routes (published & active events only)
+router.get('/user/list', verifyUserToken, paginationValidation, validate, eventController.findAllForUser);
+router.get('/user/get/:id', verifyUserToken, eventController.findOneForUser);
+
+// Admin CRUD routes
 router.post('/create', verifyAdminToken, handleEventPhotosUpload, createEventValidation, validate, eventController.create);
 router.get('/list', verifyAdminToken, paginationValidation, validate, eventController.findAll);
 router.get('/get/:id', verifyAdminToken, eventController.findOne);

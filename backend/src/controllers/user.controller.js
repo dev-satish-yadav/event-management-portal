@@ -29,6 +29,15 @@ class UserController {
     }
   }
 
+  async findAllForAdmin(req, res) {
+    try {
+      const result = await userService.findAllForAdmin(req.query);
+      res.status(200).json({ success: true, ...result });
+    } catch (error) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
   async findOne(req, res) {
     try {
       const user = await userService.findOne(req.params.id);

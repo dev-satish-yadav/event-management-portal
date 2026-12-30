@@ -1,4 +1,5 @@
 const path = require('path');
+const { Op } = require('sequelize');
 const Event = require('../models/event.model');
 const User = require('../models/user.model');
 const Admin = require('../models/admin.model');
@@ -139,6 +140,74 @@ class EventService {
   async findOne(id, baseUrl = '') {
     const event = await Event.findByPk(id, {
       include: creatorInclude
+    });
+    return formatEventPhotos(event, baseUrl);
+  }
+
+  async findAllForUser(query = {}, baseUrl = '') {
+    const { page, limit, sort, sort_type, category, search } = query;
+    const sortData = {
+      id: 'id',
+      title: 'title',
+      category: 'category',
+      publishAt: 'publishAt',
+      createdAt: 'createdAt'
+    };
+
+    const filters = {
+      isActive: true,
+      publishAt: { [Op.lte]: new Date() }
+    };
+
+    if (category !== undefined && category !== '') {
+      filters.category = category;
+    }
+
+    if (typeof search === 'string' && search.trim() !== '') {
+      const pattern = `%${search.trim()}%`;
+      filters[Op.or] = [
+        { title: { [Op.like]: pattern } },
+        { description: { [Op.like]: pattern } }
+      ];
+    }
+
+    const totalRecord = await Event.count({ where: filters });
+    const pagination = sortFilterPagination(
+      page,
+      limit,
+      totalRecord,
+      sortData,
+      sort || 'publishAt',
+      sort_type || 'desc'
+    );
+
+    const rows = await Event.findAll({
+      where: filters,
+      attributes: ['id', 'title', 'description', 'category', 'photos', 'publishAt', 'createdAt', 'updatedAt'],
+      order: pagination.sort,
+      offset: pagination.start_from,
+      limit: pagination.per_page
+    });
+
+    return {
+      data: rows.map((row) => formatEventPhotos(row, baseUrl)),
+      total_count: totalRecord,
+      prev_enable: pagination.prev_enable,
+      next_enable: pagination.next_enable,
+      total_pages: pagination.total_pages,
+      per_page: pagination.per_page,
+      page: pagination.page
+    };
+  }
+
+  async findOneForUser(id, baseUrl = '') {
+    const event = await Event.findOne({
+      where: {
+        id,
+        isActive: true,
+        publishAt: { [Op.lte]: new Date() }
+      },
+      attributes: ['id', 'title', 'description', 'category', 'photos', 'publishAt', 'createdAt', 'updatedAt']
     });
     return formatEventPhotos(event, baseUrl);
   }

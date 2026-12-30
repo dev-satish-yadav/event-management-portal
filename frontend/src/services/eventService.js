@@ -31,4 +31,12 @@ export const eventService = {
   remove(id, token) {
     return apiClient.delete(`/event/delete/${id}`, { token });
   },
+
+  listForUser(params, token) {
+    return apiClient.get(`/event/user/list${buildQueryString(params)}`, { token });
+  },
+
+  getForUserById(id, token) {
+    return apiClient.get(`/event/user/get/${id}`, { token });
+  },
 };

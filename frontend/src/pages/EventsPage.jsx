@@ -14,11 +14,10 @@ import {
 } from '../components/common';
 import {
   DeleteConfirmModal,
-  EventDetailModal,
   EventFormModal,
 } from '../components/events';
 
-function EventsPage({ onUnauthorized }) {
+function EventsPage({ onViewEvent, onUnauthorized }) {
   const { adminToken } = useAuth();
 
   const [events, setEvents] = useState([]);
@@ -45,7 +44,6 @@ function EventsPage({ onUnauthorized }) {
   const [toast, setToast] = useState('');
 
   const [formModal, setFormModal] = useState({ isOpen: false, mode: 'create', event: null });
-  const [detailEvent, setDetailEvent] = useState(null);
   const [deleteState, setDeleteState] = useState({
     event: null,
     isDeleting: false,
@@ -319,7 +317,7 @@ function EventsPage({ onUnauthorized }) {
                             className="icon-btn"
                             title="View details"
                             aria-label={`View ${event.title}`}
-                            onClick={() => setDetailEvent(event)}
+                            onClick={() => onViewEvent(event.id)}
                           >
                             <EyeIcon size={16} />
                           </button>
@@ -352,33 +350,33 @@ function EventsPage({ onUnauthorized }) {
             </table>
           </div>
         )}
-
-        <div className="pagination-bar">
-          <span className="pagination-bar__info">
-            Page {pagination.page} of {pagination.total_pages} · {pagination.total_count} item(s)
-          </span>
-          <div className="pagination-bar__actions">
-            <button
-              type="button"
-              className="btn btn--secondary btn--sm"
-              disabled={!pagination.prev_enable || isLoading}
-              onClick={() => setFilters((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
-            >
-              <ChevronLeftIcon size={15} />
-              <span>Previous</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn--secondary btn--sm"
-              disabled={!pagination.next_enable || isLoading}
-              onClick={() => setFilters((prev) => ({ ...prev, page: prev.page + 1 }))}
-            >
-              <span>Next</span>
-              <ChevronRightIcon size={15} />
-            </button>
-          </div>
-        </div>
       </section>
+
+      <div className="pagination-bar pagination-footer">
+        <span className="pagination-bar__info">
+          Page {pagination.page} of {pagination.total_pages} · {pagination.total_count} item(s)
+        </span>
+        <div className="pagination-bar__actions">
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            disabled={!pagination.prev_enable || isLoading}
+            onClick={() => setFilters((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+          >
+            <ChevronLeftIcon size={15} />
+            <span>Previous</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            disabled={!pagination.next_enable || isLoading}
+            onClick={() => setFilters((prev) => ({ ...prev, page: prev.page + 1 }))}
+          >
+            <span>Next</span>
+            <ChevronRightIcon size={15} />
+          </button>
+        </div>
+      </div>
 
       {formModal.isOpen ? (
         <EventFormModal
@@ -390,13 +388,6 @@ function EventsPage({ onUnauthorized }) {
           onSubmit={handleSubmitForm}
         />
       ) : null}
-
-      <EventDetailModal
-        isOpen={Boolean(detailEvent)}
-        event={detailEvent}
-        onClose={() => setDetailEvent(null)}
-        onEdit={handleOpenEdit}
-      />
 
       <DeleteConfirmModal
         isOpen={Boolean(deleteState.event)}

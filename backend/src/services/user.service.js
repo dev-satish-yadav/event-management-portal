@@ -1,3 +1,4 @@
+const { Op } = require('sequelize');
 const User = require('../models/user.model');
 const UserToken = require('../models/user-token.model');
 const crypto = require('crypto');
@@ -68,6 +69,57 @@ class UserService {
 
   async findOne(id) {
     return User.findByPk(id);
+  }
+
+  async findAllForAdmin(query = {}) {
+    const { page, limit, sort, sort_type, isActive, search } = query;
+    const sortData = {
+      id: 'id',
+      name: 'name',
+      email: 'email',
+      age: 'age',
+      createdAt: 'createdAt',
+    };
+
+    const filters = {};
+    if (isActive !== undefined && isActive !== '') {
+      filters.isActive = isActive === true || isActive === 'true';
+    }
+    if (typeof search === 'string' && search.trim() !== '') {
+      const pattern = `%${search.trim()}%`;
+      filters[Op.or] = [
+        { name: { [Op.like]: pattern } },
+        { email: { [Op.like]: pattern } },
+      ];
+    }
+
+    const totalRecord = await User.count({ where: filters });
+    const pagination = sortFilterPagination(
+      page,
+      limit,
+      totalRecord,
+      sortData,
+      sort || 'createdAt',
+      sort_type || 'desc'
+    );
+
+    const rows = await User.findAll({
+      where: filters,
+      attributes: { exclude: ['password'] },
+      order: pagination.sort,
+      offset: pagination.start_from,
+      limit: pagination.per_page,
+    });
+
+    return {
+      data: rows,
+      total_count: totalRecord,
+      prev_enable: pagination.prev_enable,
+      next_enable: pagination.next_enable,
+      total_pages: pagination.total_pages,
+      per_page: pagination.per_page,
+      page: pagination.page,
+    };
   }
 
   async update(id, data) {

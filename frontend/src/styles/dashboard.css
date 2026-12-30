@@ -194,12 +194,16 @@
 .dashboard-content {
   padding: 1.5rem;
   flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .page-stack {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  width: 100%;
   max-width: 1200px;
 }
 
@@ -297,14 +301,89 @@
   margin: 0;
 }
 
+.pagination-footer {
+  margin-top: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
 .sidebar-backdrop {
   display: none;
+}
+
+/* Admin Users List */
+.user-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 170px;
+}
+
+.user-cell__avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0f172a 0%, #334155 100%);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.user-cell__name {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.toolbar-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+.toolbar-search-wrap__icon {
+  position: absolute;
+  left: 0.7rem;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.toolbar-search-wrap__input {
+  padding-left: 2.1rem;
+  padding-right: 2rem;
+}
+
+.toolbar-search-wrap__clear {
+  position: absolute;
+  right: 0.4rem;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 999px;
+  background-color: #e2e8f0;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.toolbar-search-wrap__clear:hover {
+  background-color: #cbd5e1;
+  color: var(--color-text);
 }
 
 @media (max-width: 860px) {
   .sidebar {
     position: fixed;
     left: 0;
+    height: 100vh;
+    height: 100dvh;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
   }
@@ -332,5 +411,42 @@
 
   .dashboard-content {
     padding: 1rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .welcome-banner {
+    padding: 1.15rem;
+  }
+
+  .welcome-banner .btn {
+    width: 100%;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .stat-card {
+    padding: 1rem;
+  }
+
+  .stat-card__value {
+    font-size: 1.55rem;
+  }
+
+  .page-stack {
+    gap: 1rem;
+  }
+
+  .pagination-footer {
+    border-radius: var(--radius-md);
+  }
+}
+
+@media (max-width: 400px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
   }
 }

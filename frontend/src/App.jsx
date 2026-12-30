@@ -4,49 +4,88 @@ import { AuthProvider, useAuth } from './context';
 import { DashboardLayout } from './layouts';
 import {
   AdminDashboardPage,
+  AdminEventDetailPage,
   AdminLoginPage,
   EventsPage,
+  UserEventDetailPage,
+  UserEventsPage,
   UserLoginPage,
+  UsersPage,
 } from './pages';
 
-function normalizeRoute(hash) {
-  if (Object.values(ROUTES).includes(hash)) {
-    return hash;
+function parseRoute(hash) {
+  const adminEventMatch = /^#\/admin\/events\/(\d+)$/.exec(hash);
+  if (adminEventMatch) {
+    return { route: '#/admin/events/:id', eventId: adminEventMatch[1] };
   }
-  return ROUTES.USER_LOGIN;
+
+  const userEventMatch = /^#\/events\/(\d+)$/.exec(hash);
+  if (userEventMatch) {
+    return { route: '#/events/:id', eventId: userEventMatch[1] };
+  }
+
+  if (Object.values(ROUTES).includes(hash)) {
+    return { route: hash, eventId: null };
+  }
+
+  return { route: ROUTES.USER_LOGIN, eventId: null };
 }
 
 function AppRouter() {
-  const { admin, isAdminAuthenticated, logoutAdmin } = useAuth();
-  const [route, setRoute] = useState(() => normalizeRoute(window.location.hash));
+  const {
+    admin,
+    isAdminAuthenticated,
+    logoutAdmin,
+    isUserAuthenticated,
+    logoutUser,
+  } = useAuth();
+  const [locationState, setLocationState] = useState(() =>
+    parseRoute(window.location.hash)
+  );
 
-  const navigate = useCallback((nextRoute) => {
-    const normalized = normalizeRoute(nextRoute);
-    if (window.location.hash !== normalized) {
-      window.location.hash = normalized;
+  const navigate = useCallback((nextHash) => {
+    const parsed = parseRoute(nextHash);
+    const targetHash = parsed.eventId ? nextHash : parsed.route;
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
     }
-    setRoute(normalized);
+    setLocationState(parsed);
   }, []);
 
   useEffect(() => {
     const handleHashChange = () => {
-      setRoute(normalizeRoute(window.location.hash));
+      setLocationState(parseRoute(window.location.hash));
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  const handleUnauthorized = useCallback(() => {
+  const handleAdminUnauthorized = useCallback(() => {
     logoutAdmin();
     navigate(ROUTES.ADMIN_LOGIN);
   }, [logoutAdmin, navigate]);
 
-  const handleLogout = useCallback(() => {
+  const handleAdminLogout = useCallback(() => {
     logoutAdmin();
     navigate(ROUTES.USER_LOGIN);
   }, [logoutAdmin, navigate]);
 
-  const isAdminArea = route === ROUTES.ADMIN_DASHBOARD || route === ROUTES.ADMIN_EVENTS;
+  const handleUserUnauthorized = useCallback(() => {
+    logoutUser();
+    navigate(ROUTES.USER_LOGIN);
+  }, [logoutUser, navigate]);
+
+  const handleUserLogout = useCallback(() => {
+    logoutUser();
+    navigate(ROUTES.USER_LOGIN);
+  }, [logoutUser, navigate]);
+
+  const { route, eventId } = locationState;
+  const isAdminArea =
+    route === ROUTES.ADMIN_DASHBOARD ||
+    route === ROUTES.ADMIN_EVENTS ||
+    route === '#/admin/events/:id' ||
+    route === ROUTES.ADMIN_USERS;
 
   if (route === ROUTES.ADMIN_LOGIN) {
     if (isAdminAuthenticated) {
@@ -55,12 +94,12 @@ function AppRouter() {
           currentRoute={ROUTES.ADMIN_DASHBOARD}
           onNavigate={navigate}
           admin={admin}
-          onLogout={handleLogout}
+          onLogout={handleAdminLogout}
           pageTitle="Dashboard"
         >
           <AdminDashboardPage
             onGoToEvents={() => navigate(ROUTES.ADMIN_EVENTS)}
-            onUnauthorized={handleUnauthorized}
+            onUnauthorized={handleAdminUnauthorized}
           />
         </DashboardLayout>
       );
@@ -79,38 +118,107 @@ function AppRouter() {
       return (
         <AdminLoginPage
           onBackToUserLogin={() => navigate(ROUTES.USER_LOGIN)}
-          onLoginSuccess={() => navigate(route)}
+          onLoginSuccess={() =>
+            navigate(eventId ? `#/admin/events/${eventId}` : route)
+          }
         />
       );
     }
 
-    const pageTitle = route === ROUTES.ADMIN_EVENTS ? 'Events' : 'Dashboard';
+    const activeNavRoute =
+      route === '#/admin/events/:id' ? ROUTES.ADMIN_EVENTS : route;
+    const pageTitle =
+      route === ROUTES.ADMIN_EVENTS
+        ? 'Events'
+        : route === '#/admin/events/:id'
+          ? 'Event Details'
+          : route === ROUTES.ADMIN_USERS
+            ? 'Users'
+            : 'Dashboard';
 
     return (
       <DashboardLayout
-        currentRoute={route}
+        currentRoute={activeNavRoute}
         onNavigate={navigate}
         admin={admin}
-        onLogout={handleLogout}
+        onLogout={handleAdminLogout}
         pageTitle={pageTitle}
       >
-        {route === ROUTES.ADMIN_EVENTS ? (
-          <EventsPage onUnauthorized={handleUnauthorized} />
+        {route === '#/admin/events/:id' ? (
+          <AdminEventDetailPage
+            eventId={eventId}
+            onBack={() => navigate(ROUTES.ADMIN_EVENTS)}
+            onUnauthorized={handleAdminUnauthorized}
+          />
+        ) : route === ROUTES.ADMIN_EVENTS ? (
+          <EventsPage
+            onViewEvent={(id) => navigate(`#/admin/events/${id}`)}
+            onUnauthorized={handleAdminUnauthorized}
+          />
+        ) : route === ROUTES.ADMIN_USERS ? (
+          <UsersPage onUnauthorized={handleAdminUnauthorized} />
         ) : (
           <AdminDashboardPage
             onGoToEvents={() => navigate(ROUTES.ADMIN_EVENTS)}
-            onUnauthorized={handleUnauthorized}
+            onUnauthorized={handleAdminUnauthorized}
           />
         )}
       </DashboardLayout>
     );
   }
 
+  if (route === ROUTES.USER_EVENTS || route === '#/events/:id' || isUserAuthenticated) {
+    if (!isUserAuthenticated) {
+      return (
+        <UserLoginPage
+          key="login-required"
+          initialMode="login"
+          onModeChange={(nextMode) =>
+            navigate(nextMode === 'register' ? ROUTES.USER_REGISTER : ROUTES.USER_LOGIN)
+          }
+          onOpenAdminLogin={() =>
+            navigate(isAdminAuthenticated ? ROUTES.ADMIN_DASHBOARD : ROUTES.ADMIN_LOGIN)
+          }
+          onLoginSuccess={() =>
+            navigate(eventId ? `#/events/${eventId}` : ROUTES.USER_EVENTS)
+          }
+        />
+      );
+    }
+
+    if (route === '#/events/:id') {
+      return (
+        <UserEventDetailPage
+          eventId={eventId}
+          onBack={() => navigate(ROUTES.USER_EVENTS)}
+          onLogout={handleUserLogout}
+          onUnauthorized={handleUserUnauthorized}
+        />
+      );
+    }
+
+    return (
+      <UserEventsPage
+        onViewEvent={(id) => navigate(`#/events/${id}`)}
+        onLogout={handleUserLogout}
+        onUnauthorized={handleUserUnauthorized}
+      />
+    );
+  }
+
+  const initialMode = route === ROUTES.USER_REGISTER ? 'register' : 'login';
+
   return (
     <UserLoginPage
+      key={initialMode}
+      initialMode={initialMode}
+      onModeChange={(nextMode) =>
+        navigate(nextMode === 'register' ? ROUTES.USER_REGISTER : ROUTES.USER_LOGIN)
+      }
       onOpenAdminLogin={() =>
         navigate(isAdminAuthenticated ? ROUTES.ADMIN_DASHBOARD : ROUTES.ADMIN_LOGIN)
       }
+      onLoginSuccess={() => navigate(ROUTES.USER_EVENTS)}
     />
   );
 }

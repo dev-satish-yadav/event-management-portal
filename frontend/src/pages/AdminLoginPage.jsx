@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { AuthLayout } from '../layouts';
 import { useAuth } from '../context';
-import { ArrowLeftIcon, PasswordInput, ShieldIcon } from '../components/common';
+import {
+  AlertCircleIcon,
+  ArrowLeftIcon,
+  PasswordInput,
+  ShieldIcon,
+} from '../components/common';
 
 function AdminLoginPage({ onBackToUserLogin, onLoginSuccess }) {
   const { loginAdmin } = useAuth();
@@ -32,10 +37,11 @@ function AdminLoginPage({ onBackToUserLogin, onLoginSuccess }) {
 
   return (
     <AuthLayout
+      variant="admin"
       headerAction={
         <button
           type="button"
-          className="btn btn--ghost btn--sm"
+          className="auth-switch-role auth-switch-role--subtle"
           onClick={onBackToUserLogin}
         >
           <ArrowLeftIcon size={15} />
@@ -44,17 +50,23 @@ function AdminLoginPage({ onBackToUserLogin, onLoginSuccess }) {
       }
     >
       <section className="auth-card auth-card--admin">
-        <div className="auth-card__icon auth-card__icon--admin">
-          <ShieldIcon size={22} />
+        <div className="auth-card__header">
+          <div className="auth-card__icon auth-card__icon--admin">
+            <ShieldIcon size={20} />
+          </div>
+          <div>
+            <span className="auth-role-badge">Restricted Access</span>
+            <h1 className="auth-card__title">Admin Sign In</h1>
+            <p className="auth-card__subtitle">
+              Enter your administrator credentials to manage portal events.
+            </p>
+          </div>
         </div>
-        <h1 className="auth-card__title">Admin Login</h1>
-        <p className="auth-card__subtitle">
-          Sign in with your administrator credentials to manage events.
-        </p>
 
         {error ? (
-          <div className="alert alert--error" role="alert">
-            {error}
+          <div className="auth-error" role="alert">
+            <AlertCircleIcon size={16} className="auth-error__icon" />
+            <span>{error}</span>
           </div>
         ) : null}
 
@@ -66,7 +78,7 @@ function AdminLoginPage({ onBackToUserLogin, onLoginSuccess }) {
             <input
               id="admin-email"
               type="email"
-              className="form-input"
+              className="form-input auth-input"
               placeholder="admin@example.com"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
@@ -81,6 +93,7 @@ function AdminLoginPage({ onBackToUserLogin, onLoginSuccess }) {
             </label>
             <PasswordInput
               id="admin-password"
+              className="auth-input"
               placeholder="Enter admin password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -91,11 +104,22 @@ function AdminLoginPage({ onBackToUserLogin, onLoginSuccess }) {
 
           <button
             type="submit"
-            className="btn btn--primary btn--full"
+            className="btn auth-submit auth-submit--admin btn--full"
             disabled={isSubmitting}
           >
-            {isSubmitting ? 'Signing in...' : 'Sign In as Admin'}
+            {isSubmitting ? 'Signing in...' : 'Sign In to Dashboard'}
           </button>
+
+          <p className="auth-switch-hint">
+            Not an administrator?{' '}
+            <button
+              type="button"
+              className="link-btn"
+              onClick={onBackToUserLogin}
+            >
+              Return to User Login
+            </button>
+          </p>
         </form>
       </section>
     </AuthLayout>

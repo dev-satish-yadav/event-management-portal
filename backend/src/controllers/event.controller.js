@@ -47,6 +47,25 @@ class EventController {
     }
   }
 
+  async findAllForUser(req, res) {
+    try {
+      const result = await eventService.findAllForUser(req.query, getBaseUrl(req));
+      res.status(200).json({ success: true, ...result });
+    } catch (error) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
+  async findOneForUser(req, res) {
+    try {
+      const event = await eventService.findOneForUser(req.params.id, getBaseUrl(req));
+      if (!event) return res.status(404).json({ success: false, message: 'Event not found' });
+      res.status(200).json({ success: true, data: event });
+    } catch (error) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
   async update(req, res) {
     try {
       const event = await eventService.update(

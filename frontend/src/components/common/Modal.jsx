@@ -1,7 +1,17 @@
 import { useEffect } from 'react';
 import { CloseIcon } from './Icons';
 
-function Modal({ isOpen, onClose, title, size = 'md', children, footer }) {
+function Modal({
+  isOpen,
+  onClose,
+  title,
+  ariaLabel,
+  size = 'md',
+  className = '',
+  hideHeader = false,
+  children,
+  footer,
+}) {
   useEffect(() => {
     if (!isOpen) return undefined;
 
@@ -34,24 +44,27 @@ function Modal({ isOpen, onClose, title, size = 'md', children, footer }) {
       }}
     >
       <div
-        className={`modal-dialog modal-dialog--${size}`}
+        className={`modal-dialog modal-dialog--${size} ${className}`.trim()}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-title"
+        aria-labelledby={hideHeader ? undefined : 'modal-title'}
+        aria-label={hideHeader ? ariaLabel || title : undefined}
       >
-        <div className="modal-header">
-          <h2 id="modal-title" className="modal-title">
-            {title}
-          </h2>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onClose}
-            aria-label="Close modal"
-          >
-            <CloseIcon size={18} />
-          </button>
-        </div>
+        {!hideHeader ? (
+          <div className="modal-header">
+            <h2 id="modal-title" className="modal-title">
+              {title}
+            </h2>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onClose}
+              aria-label="Close modal"
+            >
+              <CloseIcon size={18} />
+            </button>
+          </div>
+        ) : null}
         <div className="modal-body">{children}</div>
         {footer ? <div className="modal-footer">{footer}</div> : null}
       </div>
