@@ -5,7 +5,9 @@ import { categoryService } from '../../services';
 import { formatApiError, toDateTimeLocalValue, toIsoString } from '../../utils';
 
 const MAX_PHOTOS = 10;
-const ACCEPTED_TYPES = 'image/jpeg,image/png,image/webp,image/gif';
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const ACCEPTED_TYPES = ALLOWED_MIME_TYPES.join(',');
 
 function getInitialFormState(isEdit, event) {
   if (isEdit && event) {
@@ -97,24 +99,40 @@ function EventFormModal({ isOpen, mode, event, onClose, onSubmit }) {
     e.target.value = '';
     if (incoming.length === 0) return;
 
+    const validFiles = [];
+    const rejectedReasons = [];
+
+    incoming.forEach((file) => {
+      if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+        rejectedReasons.push(`"${file.name}" is not a supported image type (JPEG, PNG, WEBP, GIF).`);
+        return;
+      }
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        rejectedReasons.push(`"${file.name}" exceeds the 5 MB limit.`);
+        return;
+      }
+      validFiles.push(file);
+    });
+
     const remainingSlots = MAX_PHOTOS - existingPhotos.length - selectedFiles.length;
     if (remainingSlots <= 0) {
       setError(`You can upload a maximum of ${MAX_PHOTOS} photos per event.`);
       return;
     }
 
-    const accepted = incoming.slice(0, remainingSlots).map((file) => ({
+    const accepted = validFiles.slice(0, remainingSlots).map((file) => ({
       file,
       previewUrl: URL.createObjectURL(file),
     }));
 
-    if (incoming.length > remainingSlots) {
-      setError(`Only ${remainingSlots} more photo(s) can be added (max ${MAX_PHOTOS}).`);
-    } else {
-      setError('');
+    if (validFiles.length > remainingSlots) {
+      rejectedReasons.push(`Only ${remainingSlots} more photo(s) can be added (max ${MAX_PHOTOS}).`);
     }
 
-    setSelectedFiles((prev) => [...prev, ...accepted]);
+    if (accepted.length > 0) {
+      setSelectedFiles((prev) => [...prev, ...accepted]);
+    }
+    setError(rejectedReasons.join(' '));
   };
 
   const handleRemoveExistingPhoto = (index) => {

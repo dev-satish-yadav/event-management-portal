@@ -1,4 +1,4 @@
-const { query } = require('express-validator');
+const { body, param, query } = require('express-validator');
 
 const paginationValidation = [
     query('page')
@@ -15,4 +15,23 @@ const paginationValidation = [
         .isIn(['asc', 'desc']).withMessage('Sort type must be either asc or desc')
 ];
 
-module.exports = { paginationValidation };
+const loginValidation = [
+    body('email')
+        .notEmpty().withMessage('Email is required')
+        .isEmail().withMessage('Must be a valid email address')
+        .trim(),
+    body('password')
+        .notEmpty().withMessage('Password is required')
+        .isString().withMessage('Password must be a string')
+];
+
+const idParamValidation = [
+    param('id')
+        .isInt({ min: 1 }).withMessage('Invalid ID parameter; must be a positive integer')
+];
+
+module.exports = {
+    paginationValidation,
+    loginValidation,
+    idParamValidation
+};
