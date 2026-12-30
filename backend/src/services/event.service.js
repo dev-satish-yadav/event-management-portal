@@ -79,6 +79,10 @@ const formatEventPhotos = (event, baseUrl) => {
     .filter(Boolean)
     .map((fileName) => `${normalizedBase}/uploads/events/${fileName}`);
 
+  if (plain.publishAt) {
+    plain.isPublished = new Date(plain.publishAt).getTime() <= Date.now();
+  }
+
   return plain;
 };
 
@@ -167,7 +171,19 @@ class EventService {
   }
 
   async findAll(query = {}, baseUrl = '') {
-    const { page, limit, sort, sort_type, category, categoryId, isActive, userId, adminId, deleted } = query;
+    const {
+      page,
+      limit,
+      sort,
+      sort_type,
+      category,
+      categoryId,
+      isActive,
+      publishStatus,
+      userId,
+      adminId,
+      deleted
+    } = query;
     const sortData = {
       id: 'id',
       title: 'title',
@@ -188,6 +204,11 @@ class EventService {
     if (userId !== undefined && userId !== '') filters.userId = userId;
     if (adminId !== undefined && adminId !== '') filters.adminId = adminId;
     if (isActive !== undefined && isActive !== '') filters.isActive = parseBoolean(isActive);
+    if (publishStatus === 'published') {
+      filters.publishAt = { [Op.lte]: new Date() };
+    } else if (publishStatus === 'not_published' || publishStatus === 'waiting') {
+      filters.publishAt = { [Op.gt]: new Date() };
+    }
     if (showTrash) {
       filters.deletedAt = { [Op.ne]: null };
     }

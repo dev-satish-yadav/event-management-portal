@@ -450,6 +450,42 @@
   color: var(--color-danger);
 }
 
+.badge--warning {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.badge--info {
+  background-color: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+.status-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.creator-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 110px;
+}
+
+.creator-cell__name {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.creator-cell__role {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  text-transform: capitalize;
+}
+
 /* Dedicated Event Detail Page Layout (User + Admin) */
 .detail-page-main {
   flex: 1;

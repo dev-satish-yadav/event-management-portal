@@ -36,7 +36,7 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
   const [categoryOptions, setCategoryOptions] = useState([]);
   const [filters, setFilters] = useState({
     categoryId: '',
-    isActive: '',
+    publishStatus: '',
     sort: 'publishAt',
     sort_type: 'desc',
     page: 1,
@@ -73,7 +73,7 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
     setError('');
     try {
       const requestParams = isTrashView
-        ? { ...filters, deleted: 'only', sort: 'deletedAt', sort_type: 'desc' }
+        ? { ...filters, publishStatus: '', deleted: 'only', sort: 'deletedAt', sort_type: 'desc' }
         : filters;
       const response = await eventService.list(requestParams, adminToken);
       setEvents(Array.isArray(response.data) ? response.data : []);
@@ -109,7 +109,7 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
   const handleResetFilters = () => {
     setFilters({
       categoryId: '',
-      isActive: '',
+      publishStatus: '',
       sort: 'publishAt',
       sort_type: 'desc',
       page: 1,
@@ -195,7 +195,7 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
     }
   };
 
-  const hasActiveFilters = Boolean(filters.categoryId || filters.isActive);
+  const hasActiveFilters = Boolean(filters.categoryId || filters.publishStatus);
 
   return (
     <div className="page-stack">
@@ -266,15 +266,15 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
               <>
                 <select
                   className="form-select form-select--sm"
-                  aria-label="Filter by status"
-                  value={filters.isActive}
+                  aria-label="Filter by publish status"
+                  value={filters.publishStatus}
                   onChange={(e) =>
-                    setFilters((prev) => ({ ...prev, isActive: e.target.value, page: 1 }))
+                    setFilters((prev) => ({ ...prev, publishStatus: e.target.value, page: 1 }))
                   }
                 >
-                  <option value="">All Status</option>
-                  <option value="true">Active</option>
-                  <option value="false">Inactive</option>
+                  <option value="">All Publish Status</option>
+                  <option value="published">Published</option>
+                  <option value="not_published">Not Published (Waiting)</option>
                 </select>
 
                 <select
@@ -344,6 +344,7 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
                 <tr>
                   <th>Event</th>
                   <th>Category</th>
+                  <th>Created By</th>
                   <th>Photos</th>
                   <th>{isTrashView ? 'Deleted At' : 'Publish Date & Time'}</th>
                   <th>Status</th>
@@ -354,6 +355,18 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
                 {events.map((event) => {
                   const photos = Array.isArray(event.photos) ? event.photos : [];
                   const firstPhoto = photos[0];
+                  const creatorName = event.adminCreator?.name || event.creator?.name || '—';
+                  const creatorRole = event.adminCreator
+                    ? event.adminCreator.role || 'admin'
+                    : event.creator
+                      ? 'user'
+                      : '';
+                  const isPublished =
+                    typeof event.isPublished === 'boolean'
+                      ? event.isPublished
+                      : event.publishAt
+                        ? new Date(event.publishAt).getTime() <= Date.now()
+                        : false;
                   return (
                     <tr key={event.id}>
                       <td>
@@ -376,6 +389,14 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
                       <td>
                         <span className="badge badge--neutral">{event.category}</span>
                       </td>
+                      <td>
+                        <div className="creator-cell">
+                          <span className="creator-cell__name">{creatorName}</span>
+                          {creatorRole ? (
+                            <span className="creator-cell__role">{creatorRole}</span>
+                          ) : null}
+                        </div>
+                      </td>
                       <td>{photos.length}</td>
                       <td className="nowrap">
                         {formatDateTime(isTrashView ? event.deletedAt : event.publishAt)}
@@ -384,8 +405,10 @@ function EventsPage({ onViewEvent, onUnauthorized }) {
                         {isTrashView ? (
                           <span className="badge badge--danger">Deleted</span>
                         ) : (
-                          <span className={`badge ${event.isActive ? 'badge--success' : 'badge--muted'}`}>
-                            {event.isActive ? 'Active' : 'Inactive'}
+                          <span
+                            className={`badge ${isPublished ? 'badge--info' : 'badge--warning'}`}
+                          >
+                            {isPublished ? 'Published' : 'Waiting'}
                           </span>
                         )}
                       </td>

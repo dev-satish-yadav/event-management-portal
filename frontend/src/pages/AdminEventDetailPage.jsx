@@ -122,6 +122,12 @@ function AdminEventDetailPage({ eventId, onBack, onUnauthorized }) {
   };
 
   const isDeleted = Boolean(event?.deletedAt);
+  const isPublished =
+    typeof event?.isPublished === 'boolean'
+      ? event.isPublished
+      : event?.publishAt
+        ? new Date(event.publishAt).getTime() <= Date.now()
+        : false;
   const photosCount = Array.isArray(event?.photos) ? event.photos.length : 0;
   const creatorName = event?.adminCreator?.name || event?.creator?.name || '—';
 
@@ -219,9 +225,14 @@ function AdminEventDetailPage({ eventId, onBack, onUnauthorized }) {
                   {isDeleted ? (
                     <span className="badge badge--danger">Deleted</span>
                   ) : (
-                    <span className={`badge ${event.isActive ? 'badge--success' : 'badge--muted'}`}>
-                      {event.isActive ? 'Active' : 'Inactive'}
-                    </span>
+                    <>
+                      <span className={`badge ${isPublished ? 'badge--info' : 'badge--warning'}`}>
+                        {isPublished ? 'Published' : 'Waiting'}
+                      </span>
+                      <span className={`badge ${event.isActive ? 'badge--success' : 'badge--muted'}`}>
+                        {event.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </>
                   )}
                 </div>
                 <h2 className="detail-page-title">{event.title}</h2>
