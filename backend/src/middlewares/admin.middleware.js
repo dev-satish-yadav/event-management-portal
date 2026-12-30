@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const Admin = require('../models/admin.model');
+const { getJwtSecret } = require('../config/jwt');
 
 const verifyAdminToken = async (req, res, next) => {
     try {
@@ -15,7 +16,7 @@ const verifyAdminToken = async (req, res, next) => {
         }
 
         // Verify token
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'my-super-secret-jwt-key');
+        const decoded = jwt.verify(token, getJwtSecret());
 
         // Check if admin exists in DB
         const admin = await Admin.findByPk(decoded.id);

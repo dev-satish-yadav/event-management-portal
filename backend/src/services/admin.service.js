@@ -2,6 +2,7 @@ const Admin = require('../models/admin.model');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const { sortFilterPagination } = require('../utils/pagination');
+const { getJwtSecret, getJwtExpiresIn } = require('../config/jwt');
 
 class AdminService {
   async create(data) {
@@ -17,7 +18,11 @@ class AdminService {
     if (!admin || !(await bcrypt.compare(password, admin.password))) {
       throw new Error('Invalid email or password');
     }
-    const token = jwt.sign({ id: admin.id, role: admin.role }, process.env.JWT_SECRET || 'secret', { expiresIn: '1d' });
+    const token = jwt.sign(
+      { id: admin.id, role: admin.role },
+      getJwtSecret(),
+      { expiresIn: getJwtExpiresIn() }
+    );
     
     const adminData = admin.toJSON();
     delete adminData.password;
