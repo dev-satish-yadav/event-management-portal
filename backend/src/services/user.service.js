@@ -15,19 +15,23 @@ class UserService {
     return user;
   }
 
-  async login(email, password) {
+  async _verifyCredentials(email, password) {
     const user = await User.findOne({ where: { email } });
     if (!user || !(await bcrypt.compare(password, user.password))) {
       throw new Error('Invalid email or password');
     }
-    
+
     if (!user.isActive) {
       throw new Error('Account disabled');
     }
 
+    return user;
+  }
+
+  async _createUserSession(user) {
     const token = crypto.randomBytes(30).toString('hex');
     await UserToken.create({ userId: user.id, token });
-    
+
     const userToCache = {
       id: user.id,
       name: user.name,
@@ -35,11 +39,54 @@ class UserService {
       isActive: user.isActive,
     };
     await userCacheService.addUserToCache(userToCache, token);
-    
+
     const userData = user.toJSON();
     delete userData.password;
 
     return { user: userData, token };
+  }
+
+  async _revokeAllUserSessions(userId) {
+    const existingTokens = await UserToken.findAll({
+      where: { userId },
+      attributes: ['token'],
+    });
+    const tokenStrings = existingTokens.map((entry) => entry.token).filter(Boolean);
+
+    if (tokenStrings.length > 0) {
+      await userCacheService.clearUserCache(tokenStrings);
+    }
+
+    await UserToken.destroy({ where: { userId } });
+  }
+
+  async login(email, password) {
+    const user = await this._verifyCredentials(email, password);
+
+    const activeTokenCount = await UserToken.count({ where: { userId: user.id } });
+    if (activeTokenCount > 0) {
+      return {
+        alreadyLoggedIn: true,
+        message:
+          'You are already logged in on another device. Do you want to log out from the other device and log in here?',
+      };
+    }
+
+    const session = await this._createUserSession(user);
+    return { alreadyLoggedIn: false, ...session };
+  }
+
+  async loginFromOtherDevice(email, password) {
+    const user = await this._verifyCredentials(email, password);
+    await this._revokeAllUserSessions(user.id);
+    const session = await this._createUserSession(user);
+    return { alreadyLoggedIn: false, ...session };
+  }
+
+  async logout(token) {
+    if (!token) return;
+    await userCacheService.clearUserCache([token]);
+    await UserToken.destroy({ where: { token } });
   }
 
   async findAll(query = {}) {

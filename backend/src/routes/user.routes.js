@@ -9,6 +9,8 @@ const { verifyAdminToken } = require('../middlewares/admin.middleware');
 
 router.post('/create', createUserValidation, validate, userController.create);
 router.post('/login', userController.login);
+router.post('/login-from-other-device', userController.loginFromOtherDevice);
+router.post('/logout', verifyUserToken, userController.logout);
 
 // Admin read-only user list (excludes password hashes)
 router.get('/admin/list', verifyAdminToken, paginationValidation, validate, userController.findAllForAdmin);

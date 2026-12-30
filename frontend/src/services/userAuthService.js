@@ -8,4 +8,12 @@ export const userAuthService = {
   login(credentials) {
     return apiClient.post('/user/login', credentials);
   },
+
+  loginFromOtherDevice(credentials) {
+    return apiClient.post('/user/login-from-other-device', credentials);
+  },
+
+  logout(token) {
+    return apiClient.post('/user/logout', undefined, { token });
+  },
 };

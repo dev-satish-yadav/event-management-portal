@@ -24,6 +24,24 @@ export function AuthProvider({ children }) {
   );
   const [user, setUser] = useState(() => readStoredJson(STORAGE_KEYS.USER_PROFILE));
 
+  const saveUserSession = useCallback((response) => {
+    const token = response?.data?.token;
+    const userData = response?.data?.user;
+
+    if (!token) {
+      throw new Error('Authentication token was not returned by the server');
+    }
+
+    localStorage.setItem(STORAGE_KEYS.USER_TOKEN, token);
+    if (userData) {
+      localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(userData));
+    }
+
+    setUserToken(token);
+    setUser(userData || null);
+    return response;
+  }, []);
+
   const loginAdmin = useCallback(async ({ email, password }) => {
     const response = await adminAuthService.login({ email, password });
     const token = response?.data?.token;
@@ -50,24 +68,30 @@ export function AuthProvider({ children }) {
     setAdmin(null);
   }, []);
 
-  const loginUser = useCallback(async ({ email, password }) => {
-    const response = await userAuthService.login({ email, password });
-    const token = response?.data?.token;
-    const userData = response?.data?.user;
+  const loginUser = useCallback(
+    async ({ email, password }) => {
+      const response = await userAuthService.login({ email, password });
+      if (response?.alreadyLoggedIn) {
+        return {
+          alreadyLoggedIn: true,
+          message:
+            response.message ||
+            'You are already logged in on another device. Do you want to log out from the other device and log in here?',
+        };
+      }
+      const saved = saveUserSession(response);
+      return { alreadyLoggedIn: false, ...saved };
+    },
+    [saveUserSession]
+  );
 
-    if (!token) {
-      throw new Error('Authentication token was not returned by the server');
-    }
-
-    localStorage.setItem(STORAGE_KEYS.USER_TOKEN, token);
-    if (userData) {
-      localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(userData));
-    }
-
-    setUserToken(token);
-    setUser(userData || null);
-    return response;
-  }, []);
+  const loginUserFromOtherDevice = useCallback(
+    async ({ email, password }) => {
+      const response = await userAuthService.loginFromOtherDevice({ email, password });
+      return saveUserSession(response);
+    },
+    [saveUserSession]
+  );
 
   const registerUser = useCallback(
     async ({ name, email, password, age }) => {
@@ -76,17 +100,24 @@ export function AuthProvider({ children }) {
         payload.age = Number(age);
       }
       await userAuthService.register(payload);
-      return loginUser({ email, password });
+      return loginUserFromOtherDevice({ email, password });
     },
-    [loginUser]
+    [loginUserFromOtherDevice]
   );
 
   const logoutUser = useCallback(() => {
+    const tokenToRevoke = userToken;
     localStorage.removeItem(STORAGE_KEYS.USER_TOKEN);
     localStorage.removeItem(STORAGE_KEYS.USER_PROFILE);
     setUserToken('');
     setUser(null);
-  }, []);
+
+    if (tokenToRevoke) {
+      userAuthService.logout(tokenToRevoke).catch(() => {
+        // Ignore errors when clearing an already-revoked/expired session token
+      });
+    }
+  }, [userToken]);
 
   const value = useMemo(
     () => ({
@@ -99,6 +130,7 @@ export function AuthProvider({ children }) {
       userToken,
       isUserAuthenticated: Boolean(userToken),
       loginUser,
+      loginUserFromOtherDevice,
       registerUser,
       logoutUser,
     }),
@@ -110,6 +142,7 @@ export function AuthProvider({ children }) {
       user,
       userToken,
       loginUser,
+      loginUserFromOtherDevice,
       registerUser,
       logoutUser,
     ]

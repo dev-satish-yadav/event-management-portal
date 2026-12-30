@@ -3,6 +3,7 @@ import { AuthLayout } from '../layouts';
 import { useAuth } from '../context';
 import {
   AlertCircleIcon,
+  Modal,
   PasswordInput,
   ShieldIcon,
   UserIcon,
@@ -22,7 +23,7 @@ function UserLoginPage({
   onOpenAdminLogin,
   onLoginSuccess,
 }) {
-  const { loginUser, registerUser } = useAuth();
+  const { loginUser, loginUserFromOtherDevice, registerUser } = useAuth();
   const [mode, setMode] = useState(initialMode); // 'login' | 'register'
 
   const [loginForm, setLoginForm] = useState({ email: '', password: '' });
@@ -37,6 +38,14 @@ function UserLoginPage({
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const [sessionConflict, setSessionConflict] = useState({
+    isOpen: false,
+    message: '',
+    credentials: null,
+    isConfirming: false,
+    error: '',
+  });
+
   const isRegister = mode === 'register';
 
   const switchMode = (nextMode) => {
@@ -49,22 +58,64 @@ function UserLoginPage({
     event.preventDefault();
     setError('');
 
-    if (!loginForm.email.trim() || !loginForm.password) {
+    const trimmedEmail = loginForm.email.trim();
+    if (!trimmedEmail || !loginForm.password) {
       setError('Please enter both email and password.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      await loginUser({
-        email: loginForm.email.trim(),
-        password: loginForm.password,
-      });
+      const credentials = { email: trimmedEmail, password: loginForm.password };
+      const result = await loginUser(credentials);
+      if (result?.alreadyLoggedIn) {
+        setSessionConflict({
+          isOpen: true,
+          message: result.message,
+          credentials,
+          isConfirming: false,
+          error: '',
+        });
+        return;
+      }
       onLoginSuccess();
     } catch (err) {
       setError(formatApiError(err, 'Invalid email or password.'));
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleCloseConflictModal = () => {
+    if (sessionConflict.isConfirming) return;
+    setSessionConflict({
+      isOpen: false,
+      message: '',
+      credentials: null,
+      isConfirming: false,
+      error: '',
+    });
+  };
+
+  const handleForceLogin = async () => {
+    if (!sessionConflict.credentials) return;
+    setSessionConflict((prev) => ({ ...prev, isConfirming: true, error: '' }));
+    try {
+      await loginUserFromOtherDevice(sessionConflict.credentials);
+      setSessionConflict({
+        isOpen: false,
+        message: '',
+        credentials: null,
+        isConfirming: false,
+        error: '',
+      });
+      onLoginSuccess();
+    } catch (err) {
+      setSessionConflict((prev) => ({
+        ...prev,
+        isConfirming: false,
+        error: formatApiError(err, 'Unable to sign in. Please try again.'),
+      }));
     }
   };
 
@@ -323,6 +374,46 @@ function UserLoginPage({
           </form>
         )}
       </section>
+
+      <Modal
+        isOpen={sessionConflict.isOpen}
+        onClose={handleCloseConflictModal}
+        title="Already Logged In"
+        size="sm"
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={handleCloseConflictModal}
+              disabled={sessionConflict.isConfirming}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={handleForceLogin}
+              disabled={sessionConflict.isConfirming}
+            >
+              {sessionConflict.isConfirming ? 'Logging in...' : 'Login'}
+            </button>
+          </>
+        }
+      >
+        <div className="session-conflict">
+          <div className="session-conflict__icon">
+            <AlertCircleIcon size={22} />
+          </div>
+          <p className="session-conflict__text">{sessionConflict.message}</p>
+          {sessionConflict.error ? (
+            <div className="auth-error session-conflict__error" role="alert">
+              <AlertCircleIcon size={16} className="auth-error__icon" />
+              <span>{sessionConflict.error}</span>
+            </div>
+          ) : null}
+        </div>
+      </Modal>
     </AuthLayout>
   );
 }

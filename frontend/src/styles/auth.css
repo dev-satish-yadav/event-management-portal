@@ -455,6 +455,40 @@
   font-size: 0.78rem;
 }
 
+/* Session Conflict Modal */
+.session-conflict {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.85rem;
+}
+
+.session-conflict__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background-color: #fef3c7;
+  border: 1px solid #fde68a;
+  color: #b45309;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.session-conflict__text {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--color-text);
+}
+
+.session-conflict__error {
+  width: 100%;
+  margin-bottom: 0;
+  text-align: left;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .auth-split {

@@ -14,9 +14,43 @@ class UserController {
     try {
       const { email, password } = req.body;
       const result = await userService.login(email, password);
-      res.status(200).json({ success: true, data: result });
+      if (result.alreadyLoggedIn) {
+        return res.status(200).json({
+          success: true,
+          alreadyLoggedIn: true,
+          message: result.message,
+        });
+      }
+      res.status(200).json({
+        success: true,
+        alreadyLoggedIn: false,
+        data: { user: result.user, token: result.token },
+      });
     } catch (error) {
       res.status(401).json({ success: false, message: error.message });
+    }
+  }
+
+  async loginFromOtherDevice(req, res) {
+    try {
+      const { email, password } = req.body;
+      const result = await userService.loginFromOtherDevice(email, password);
+      res.status(200).json({
+        success: true,
+        alreadyLoggedIn: false,
+        data: { user: result.user, token: result.token },
+      });
+    } catch (error) {
+      res.status(401).json({ success: false, message: error.message });
+    }
+  }
+
+  async logout(req, res) {
+    try {
+      await userService.logout(req.token);
+      res.status(200).json({ success: true, message: 'Logged out successfully' });
+    } catch (error) {
+      res.status(400).json({ success: false, message: error.message });
     }
   }
 

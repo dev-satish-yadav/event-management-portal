@@ -22,6 +22,7 @@ const verifyUserToken = async (req, res, next) => {
                 return res.status(403).json({ success: false, message: 'Account is disabled' });
             }
             req.user = cachedUser;
+            req.token = token;
             return next();
         }
 
@@ -50,6 +51,7 @@ const verifyUserToken = async (req, res, next) => {
         await userCacheService.addUserToCache(userToCache, token);
 
         req.user = user;
+        req.token = token;
         next();
     } catch (error) {
         console.error('User Auth error:', error.message);
